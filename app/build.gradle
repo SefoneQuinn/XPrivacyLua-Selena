@@ -1,20 +1,44 @@
 apply plugin: 'com.android.application'
 
-//def keystorePropertiesFile = rootProject.file("keystore.properties")
-//def keystoreProperties = new Properties()
-//keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+// --- Release signing -------------------------------------------------------
+// Two supported ways to provide a key, checked in this order:
+//
+//  1. keystore.properties in the project root (local builds; see
+//     keystore.properties.example). Preferred, because it keeps CI secrets out.
+//  2. GitHub Actions style environment variables (GITHUB_WORKSPACE +
+//     KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD, keystore at
+//     $GITHUB_WORKSPACE/KEYSTORE.JKS).
+//
+// If neither is present, release builds are simply left unsigned.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasKeystoreProps = keystorePropertiesFile.exists()
+if (hasKeystoreProps) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+def envKeystoreFile = System.getenv('GITHUB_WORKSPACE') != null
+        ? file("${System.getenv('GITHUB_WORKSPACE')}/KEYSTORE.JKS") : null
+def hasEnvKeystore = envKeystoreFile != null
+        && envKeystoreFile.exists()
+        && System.getenv('KEYSTORE_PASSWORD')
+def canSign = hasKeystoreProps || hasEnvKeystore
+// ---------------------------------------------------------------------------
 
 android {
-    compileSdkVersion 33
-    //Upgrade this shit
+    namespace 'eu.faircode.xlua'
+    compileSdk 34
+
+    // org.luaj.vm2.lib.CoroutineLib declares a class literally named `yield`,
+    // which is a restricted identifier from Java 14 on. Java 8 is required.
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+
     defaultConfig {
         applicationId "eu.faircode.xlua"
-        minSdkVersion 23
-        targetSdkVersion 33
+        minSdk 23
+        targetSdk 34
         versionCode 155
         versionName "1.5.5"
         archivesBaseName = "XPL-EX-v$versionName-$versionCode"
@@ -22,17 +46,12 @@ android {
 
     signingConfigs {
         release {
-            if (System.getenv('GITHUB_WORKSPACE') != null) {
-                storeFile file("${System.getenv('GITHUB_WORKSPACE')}/KEYSTORE.JKS")
-                storePassword System.getenv('KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KEY_ALIAS')
-                keyPassword System.getenv('KEY_PASSWORD')
-            }
-        }
-
-        // Keys from release are being used anyway but whatever
-        debug {
-            if (System.getenv('GITHUB_WORKSPACE') != null) {
+            if (hasKeystoreProps) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            } else if (hasEnvKeystore) {
                 storeFile file("${System.getenv('GITHUB_WORKSPACE')}/KEYSTORE.JKS")
                 storePassword System.getenv('KEYSTORE_PASSWORD')
                 keyAlias System.getenv('KEY_ALIAS')
@@ -41,24 +60,23 @@ android {
         }
     }
 
-    lintOptions {
+    lint {
         checkReleaseBuilds false
-        // Or, if you prefer, you can continue to check for errors in release builds,
-        // but continue the build even when errors are found:
         abortOnError false
     }
 
     buildFeatures {
         viewBinding true
+        // AGP 8 stopped generating BuildConfig by default; 19 classes use it.
+        buildConfig true
     }
 
     buildTypes {
         release {
             shrinkResources false
             minifyEnabled false
-            useProguard = false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (signingConfigs.release.storeFile) {
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (canSign) {
                 signingConfig signingConfigs.release
             }
         }
@@ -67,26 +85,23 @@ android {
             debuggable true
             shrinkResources false
             minifyEnabled false
-            useProguard = false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (signingConfigs.release.storeFile) {
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (canSign) {
                 signingConfig signingConfigs.release
             }
         }
     }
 
-
-    packagingOptions {
+    packaging {
+        // Upstream excludes 'META-INF/versions/**' and then picks the same file
+        // first — mutually exclusive, and AGP 8 rejects the contradiction.
         exclude 'META-INF/kotlinx_coroutines_core.version'
-        exclude 'META-INF/versions/**'
         exclude 'META-INF/*.kotlin_module'
-        pickFirst 'META-INF/kotlinx_coroutines_core.version'
         pickFirst 'META-INF/INDEX.LIST'
     }
 }
 
 dependencies {
-    //    def material_version = "1.3.0"
     implementation 'androidx.gridlayout:gridlayout:1.0.0'
     def appcompat_version = "1.6.1"
     def swiperefresh_version = "1.1.0"
@@ -97,13 +112,9 @@ dependencies {
 
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
-
     implementation 'com.google.android.flexbox:flexbox:3.0.0'
 
     implementation 'me.zhanghai.android.fastscroll:library:1.3.0'
-
-    //implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.5.1'
-    //implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.5.1'
 
     implementation 'androidx.lifecycle:lifecycle-viewmodel:2.5.1'
     implementation 'androidx.lifecycle:lifecycle-livedata:2.5.1'
@@ -116,7 +127,6 @@ dependencies {
 
     // https://mvnrepository.com/artifact/androidx.recyclerview/recyclerview
     implementation "androidx.recyclerview:recyclerview:$recyclerview_version"
-    //implementation "androidx.recyclerview:recyclerview-selection:$recyclerview_version"
 
     // https://mvnrepository.com/artifact/androidx.constraintlayout/constraintlayout
     implementation "androidx.constraintlayout:constraintlayout:$constraintlayout_version"
@@ -125,8 +135,6 @@ dependencies {
     implementation "com.google.android.material:material:$material_version"
 
     // https://bumptech.github.io/glide/
-    // https://mvnrepository.com/artifact/com.github.bumptech.glide/glide
-    // { exclude group: "com.android.support" }
     implementation("com.github.bumptech.glide:glide:$glide_version") {
         exclude group: "com.android.support"
     }
@@ -134,22 +142,25 @@ dependencies {
     annotationProcessor "com.github.bumptech.glide:compiler:$glide_version"
 
     // https://github.com/rovo89/XposedBridge/wiki/Using-the-Xposed-Framework-API
-    // https://bintray.com/rovo89/de.robv.android.xposed/api
-    compileOnly 'de.robv.android.xposed:api:82'
-    compileOnly 'de.robv.android.xposed:api:82:sources'
+    //
+    // Xposed API 82 is VENDORED at app/compileonly/xposed-api-82.jar instead of
+    // resolved from a repository. Why:
+    //   * api.xposed.info is a GitHub Pages site; some ISPs DNS-hijack it and the
+    //     build dies with "Connect timed out".
+    //   * JitPack never hosted this artifact and answers 401 Unauthorized.
+    // Vendoring makes compilation completely network-independent.
+    //
+    // compileOnly on purpose: the framework already provides these classes at
+    // runtime, so bundling the jar into the APK would cause duplicate-class errors.
+    compileOnly files('compileonly/xposed-api-82.jar')
+
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:4.3'
 
     implementation 'com.getkeepsafe.taptargetview:taptargetview:1.14.0'
 
+    // libsu (root shell) — resolved from jitpack, hence the jitpack repo above.
     def coreVersion = "5.0.2"
     implementation "com.github.topjohnwu.libsu:core:$coreVersion"
     implementation "com.github.topjohnwu.libsu:service:$coreVersion"
     implementation "com.github.topjohnwu.libsu:nio:$coreVersion"
-
-
-
-
-    // http://www.luaj.org/luaj/3.0/README.html
-    // https://mvnrepository.com/artifact/org.luaj/luaj-jse
-    // implementation 'org.luaj:luaj-jse:3.0.1'
 }
