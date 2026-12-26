@@ -1,12 +1,12 @@
-# XPL-EX
+# XPL-EX-Selena
 Hooking + Privacy Framework For Android 6.0 +<br>
 
 ![photo_2025-04-18_17-47-14](https://github.com/user-attachments/assets/a8ba4b6d-7ba0-4371-9f27-578ae5a16234)
 
 
-XPL-EX
+XPL-EX-Selena
 ------------
-XPL-EX (XPrivacy Lua EX) based on original (XPrivacy Lua) by M66B will prevent most if not all Installed Applications on your Device from tracking and or Identifying you. You have the ability to Define your hook Hook Definitions onto Applications and utilizing LUA Scripts to define the behaviour of the Hook allowing you to have Full Control over your Applications. Powwered by the Community it will forever remain Full Open Source (FOSS), Never bundled with Trackers, Analytics, or Advertisements lastly never ever needing to connect or to communicate to any Server.<br><br>
+XPL-EX-Selena (XPrivacy Lua EX Selena) based on fork of XPL-EX which is a fork of original (XPrivacy Lua) by M66B will prevent most if not all Installed Applications on your Device from tracking and or Identifying you. You have the ability to Define your hook, Hook Definitions onto Applications and utilizing LUA Scripts to define the behaviour of the Hook allowing you to have Full Control over your Applications. Powwered by the Community it will forever remain Full Open Source (FOSS), Never bundled with Trackers, Analytics, or Advertisements lastly never ever needing to connect or to communicate to any Server.<br><br>
 
 When Comparing with GrapheneOS like Projects, XPL-EX will give you more Anti Tracking Abilities. Say bye bye to Data Brokers, buying and Selling of useful user Data in their activities.
 > Running such Tracking Applications Such as  [Fingerprint Pro](https://play.google.com/store/apps/details?id=com.fingerprintjs.android.fpjs_pro_demo&hl=en_US) will have a very high success Rate at tracking users on GOS and compared to other Solutions as well. XPL-EX was the first too achieve a Visitor Never Found result from FingerprintPro ensuring you are not to be tracked.
@@ -22,7 +22,7 @@ Motivation
 
 <details>
 <summary>Click here for Blah Blah ....  </summary>
-  Some reason I have always been Schizo from a young age. That being Said when Growing up I always wanted an Application for Xposed that would be the ultimate All in One Solutions for manipulating your Device Identifiers from Applications. During these Times many years ago I would Layer as Many Xposed Modules over to Spoof as Many IDs, rendering a lot of instability, all the while these Applications to Spoof your Device Identifiers also had Advertisements and Tracking built into the App how Ironic.<br><br>
+ Just wanted to carry on this Project with my own flavours that's about it. <br><br>
 Many years later here I am, following in the path of the Computer, Ive become less paranoid now as I am trying to be a more open person. I still had a vision and when I Seen M66B will Discontinue XPrivacyLua my I seized the moment to use this app for a base of what I visioned.<br>
 Now with the support from the Community, I shall build a Powerful Application that will ensure tracking from Applications, all the while being FOSS, Free, No Analytics, No Ads...<br>
 Many changes were made (100k+ Lines of Code Contributed many more Modified) to make it into the monster it is Now. If an Application Somehow Slips through, I spend many Hours and Days Reverse Engineering these Applications to ensure XPL-EX will always succeed in making you un identifiable.<br><br><br>
