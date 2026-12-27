@@ -17,62 +17,100 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- This is the drop down that displays all the groups -->
-    <Spinner
-        android:id="@+id/spGroup"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:padding="12dp"
-        app:layout_constraintBottom_toBottomOf="@+id/btnRestrict"
-        app:layout_constraintEnd_toStartOf="@+id/btnRestrict"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- Same as Text View maybe button has no purpose ? this all is just the Top View over the app.xml under menu/main.xml -->
-    <Button
-        android:id="@+id/btnRestrict"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minHeight="0dp"
-        android:text="@string/title_restrict"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- That text in top Right says Restrict -->
-    <TextView
-        android:id="@+id/tvRestrict"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:text="@string/title_restrict"
-        android:textAppearance="@android:style/TextAppearance.Medium"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/btnRestrict"
-        app:layout_constraintEnd_toEndOf="@id/btnRestrict"
-        app:layout_constraintTop_toTopOf="@id/btnRestrict" />
-
-    <!-- Refresh drag down -->
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipeRefresh"
+    <!-- The list owns the whole page: rows scroll up underneath the header and the filter pill -->
+    <FrameLayout
+        android:id="@+id/flList"
         android:layout_width="0dp"
         android:layout_height="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/btnRestrict">
+        app:layout_constraintTop_toTopOf="parent">
 
-        <!--  Scrollbars was verticle -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvApplication"
+        <!-- Refresh drag down -->
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeRefresh"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scrollbarStyle="outsideOverlay"
-            android:scrollbars="vertical" />
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+            android:layout_height="match_parent">
+
+            <!--  Scrollbars was verticle -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvApplication"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:scrollbarStyle="outsideOverlay"
+                android:scrollbars="vertical" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <View
+            android:id="@+id/fadeBottom"
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_gravity="bottom"
+            android:clickable="false"
+            android:focusable="false"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <!-- Top fade: starts at the very top of the page, ends where the filter pill ends -->
+    <View
+        android:id="@+id/fadeTop"
+        android:layout_width="0dp"
+        android:layout_height="112dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- This is the drop down that displays all the groups, as a floating pill -->
+    <Spinner
+        android:id="@+id/spGroup"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="58dp"
+        android:layout_marginEnd="12dp"
+        android:background="?attr/floatingPill"
+        android:elevation="6dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Both live INSIDE the pill, right-aligned and vertically centred on the spinner -->
+    <Button
+        android:id="@+id/btnRestrict"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:minHeight="0dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="@string/title_restrict"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/spGroup"
+        app:layout_constraintEnd_toEndOf="@id/spGroup"
+        app:layout_constraintTop_toTopOf="@id/spGroup" />
+
+    <TextView
+        android:id="@+id/tvRestrict"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:gravity="center_vertical"
+        android:text="@string/title_restrict"
+        android:textAppearance="@android:style/TextAppearance.Small"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/spGroup"
+        app:layout_constraintEnd_toEndOf="@id/spGroup"
+        app:layout_constraintTop_toTopOf="@id/spGroup" />
 
     <!-- This may just be the thing that holds the app.xml elements -->
-    <!-- Constraint to the top Spinner/Drop down -->
     <androidx.constraintlayout.widget.Group
         android:id="@+id/grpApplication"
         android:layout_width="0dp"

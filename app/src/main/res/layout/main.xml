@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/drawer_layout"
@@ -5,10 +6,214 @@
     android:layout_height="match_parent"
     tools:context=".ActivityMain">
 
+    <!-- Single content child, as DrawerLayout expects; the header overlay lives in here -->
     <FrameLayout
-        android:id="@+id/content_frame"
+        android:id="@+id/main_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <FrameLayout
+            android:id="@+id/content_frame"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Both headers are plain views, so switching between them needs no decor rebuild -->
+        <LinearLayout
+            android:id="@+id/llTopOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:orientation="vertical">
+
+            <!-- New UI: floating pills. Burger | name (sized to the text) | …gap… | search | more -->
+            <LinearLayout
+                android:id="@+id/llPills"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageButton
+                    android:id="@+id/btFloatMenu"
+                    android:layout_width="44dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/floatingPill"
+                    android:contentDescription="@string/menu_open_drawer"
+                    android:elevation="6dp"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="?attr/floatingMenuIcon" />
+
+                <LinearLayout
+                    android:id="@+id/llFloatTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:background="?attr/floatingPill"
+                    android:elevation="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="14dp">
+
+                    <ImageView
+                        android:id="@+id/ivFloatIcon"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:contentDescription="@string/app_name"
+                        android:scaleType="fitCenter"
+                        android:src="@mipmap/ic_launcher_round" />
+
+                    <TextView
+                        android:id="@+id/tvFloatTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:maxLines="1"
+                        android:text="@string/app_name_ui"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="17sp" />
+
+                    <!-- tapping search turns the name itself into the input field -->
+                    <EditText
+                        android:id="@+id/etFloatTitle"
+                        android:layout_width="180dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@null"
+                        android:hint="@string/menu_search"
+                        android:imeOptions="actionSearch|flagNoExtractUi"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:singleLine="true"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColorHint="?android:attr/textColorSecondary"
+                        android:textSize="17sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- this is the free space the name pill no longer eats -->
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/btFloatSearch"
+                    android:layout_width="44dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/floatingPill"
+                    android:contentDescription="@string/menu_search"
+                    android:elevation="6dp"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="?attr/floatingSearchIcon" />
+
+                <ImageButton
+                    android:id="@+id/btFloatMore"
+                    android:layout_width="44dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:background="?attr/floatingPill"
+                    android:contentDescription="@string/menu_more"
+                    android:elevation="6dp"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="?attr/floatingMoreIcon" />
+            </LinearLayout>
+
+            <!-- Classical: the same opaque bar the decor action bar used to draw -->
+            <LinearLayout
+                android:id="@+id/llBar"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?attr/colorPrimary"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/btBarMenu"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/menu_open_drawer"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_xpl_burger_white" />
+
+                <ImageView
+                    android:id="@+id/ivBarIcon"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="6dp"
+                    android:contentDescription="@string/app_name"
+                    android:scaleType="fitCenter"
+                    android:src="@mipmap/ic_launcher_round" />
+
+                <TextView
+                    android:id="@+id/tvBarTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:maxLines="1"
+                    android:text="@string/app_name_ui"
+                    android:textColor="@android:color/white"
+                    android:textSize="18sp" />
+
+                <EditText
+                    android:id="@+id/etBarTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="@string/menu_search"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:singleLine="true"
+                    android:textColor="@android:color/white"
+                    android:textColorHint="#B3FFFFFF"
+                    android:textSize="18sp"
+                    android:visibility="gone" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/btBarSearch"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/menu_search"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_xpl_search_white" />
+
+                <ImageButton
+                    android:id="@+id/btBarMore"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/menu_more"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_xpl_more_white" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
     <ListView
         android:id="@+id/drawer_list"

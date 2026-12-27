@@ -35,14 +35,14 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
-        android:layout_marginEnd="6dp"
+        android:layout_marginEnd="4dp"
         android:clickable="false"
         android:ellipsize="end"
         android:focusable="false"
         android:lines="1"
         android:text="Android"
         android:textAppearance="@android:style/TextAppearance.Medium"
-        app:layout_constraintEnd_toStartOf="@+id/ivPersistent"
+        app:layout_constraintEnd_toStartOf="@+id/tvUid"
         app:layout_constraintStart_toEndOf="@id/ivIcon"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -50,21 +50,31 @@
         android:id="@+id/tvUid"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:background="?attr/uidChipBackground"
         android:clickable="false"
         android:focusable="false"
+        android:gravity="center"
+        android:includeFontPadding="false"
         android:lines="1"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         android:text="1000"
         android:textAppearance="@android:style/TextAppearance.Small"
-        app:layout_constraintStart_toEndOf="@id/ivIcon"
-        app:layout_constraintTop_toBottomOf="@id/tvLabel" />
+        app:layout_constraintBottom_toBottomOf="@id/tvLabel"
+        app:layout_constraintEnd_toStartOf="@+id/ivPersistent"
+        app:layout_constraintStart_toEndOf="@id/tvLabel"
+        app:layout_constraintTop_toTopOf="@id/tvLabel" />
 
     <TextView
         android:id="@+id/tvPackage"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="3dp"
+        android:layout_marginStart="6dp"
         android:layout_marginEnd="6dp"
+        android:layout_marginTop="1dp"
         android:clickable="false"
         android:ellipsize="start"
         android:focusable="false"
@@ -72,7 +82,7 @@
         android:text="android"
         android:textAppearance="@android:style/TextAppearance.Small"
         app:layout_constraintEnd_toStartOf="@+id/ivPersistent"
-        app:layout_constraintStart_toEndOf="@id/tvUid"
+        app:layout_constraintStart_toEndOf="@id/ivIcon"
         app:layout_constraintTop_toBottomOf="@id/tvLabel" />
 
     <ImageView
@@ -154,5 +164,5 @@
         android:id="@+id/grpExpanded"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:constraint_referenced_ids="cbForceStop,rvGroup,ivGroupProfile" />
+        app:constraint_referenced_ids="cbForceStop,rvGroup" />
 </androidx.constraintlayout.widget.ConstraintLayout>
