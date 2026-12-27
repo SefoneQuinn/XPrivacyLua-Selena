@@ -29,6 +29,14 @@
     <attr name="logsButton" format="reference" />
     <attr name="forceStopButton" format="reference" />
 
+    <attr name="uidChipBackground" format="reference" />
+    <attr name="floatingPill" format="reference" />
+    <attr name="floatingMenuIcon" format="reference" />
+    <attr name="floatingMoreIcon" format="reference" />
+    <attr name="floatingSearchIcon" format="reference" />
+    <attr name="fadeTop" format="reference" />
+    <attr name="fadeBottom" format="reference" />
+    <attr name="dialogBackground" format="reference" />
     <attr name="colorButtonBackground" format="reference" />
     <attr name="colorButtonText" format="reference" />
     <attr name="editIcon" format="reference" />
@@ -64,8 +72,73 @@
     <!-- <color name="lightDisabledHook">#757575</color> Dark grey for light theme -->
     <!-- <color name="darkDisabledHook">#9E9E9E</color> Lighter grey for dark theme -->
 
+    <!-- Header title: a little smaller than the stock action bar title, in sp so it follows density -->
+    <style name="XplActionBarTitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="XplActionBar" parent="Widget.AppCompat.Light.ActionBar.Solid">
+        <item name="titleTextStyle">@style/XplActionBarTitle</item>
+    </style>
+
+    <style name="XplActionBar.Dark" parent="Widget.AppCompat.ActionBar.Solid">
+        <item name="titleTextStyle">@style/XplActionBarTitle</item>
+    </style>
+
+    <!-- Rounded prompt theme: every AlertDialog in the app inherits it via alertDialogTheme -->
+    <style name="XplDialogButton" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">?attr/colorAccent</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="XplDialogTitle" parent="TextAppearance.AppCompat.Title">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="XplDialogLight" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_inset_light</item>
+        <item name="android:windowMinWidthMajor">72%</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:windowTitleStyle">@style/XplDialogTitle</item>
+        <item name="buttonBarButtonStyle">@style/XplDialogButton</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="XplDialogDark" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_inset_dark</item>
+        <item name="android:windowMinWidthMajor">72%</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowTitleStyle">@style/XplDialogTitle</item>
+        <item name="buttonBarButtonStyle">@style/XplDialogButton</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
     <style name="AppThemeLight" parent="Theme.AppCompat.Light.DarkActionBar">
         <item name="android:windowDisablePreview">true</item>
+        <!-- status bar matched to the action bar (both @color/colorPrimary) -->
+        <item name="android:statusBarColor">@color/colorPrimary</item>
+        <item name="uidChipBackground">@drawable/bg_uid_chip_light</item>
+        <!-- transparent navigation bar (no more black strap), content colour behind it -->
+        <item name="android:windowBackground">@color/lightColorWindowBackground</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="actionBarStyle">@style/XplActionBar</item>
+        <item name="floatingPill">@drawable/bg_pill_light</item>
+        <item name="floatingMenuIcon">@drawable/ic_xpl_burger_black</item>
+        <item name="floatingMoreIcon">@drawable/ic_xpl_more_black</item>
+        <item name="floatingSearchIcon">@drawable/ic_xpl_search_black</item>
+        <item name="fadeTop">@drawable/fade_top_light</item>
+        <item name="fadeBottom">@drawable/fade_bottom_light</item>
+        <item name="dialogBackground">@drawable/bg_dialog_light</item>
+        <item name="alertDialogTheme">@style/XplDialogLight</item>
 
         <item name="colorDisabledHook">@color/lightDisabledHook</item>
 
@@ -73,10 +146,10 @@
         <item name="colorButtonText">@color/darkColorPrimaryButtonText</item>
 
 
-        <item name="expander">@drawable/expander_black</item>
+        <item name="expander">@drawable/ic_xpl_expander_black</item>
         <item name="hookError">@drawable/ic_error_outline_black_24dp</item>
         <item name="hookInstalled">@drawable/ic_done_black_24dp</item>
-        <item name="appPersistent">@drawable/ic_settings_backup_restore_black_24dp</item>
+        <item name="appPersistent">@drawable/ic_xpl_persistent_black</item>
 
         <item name="appSettings">@drawable/ic_settings_black_24dp</item>
 
@@ -85,7 +158,7 @@
         <item name="resetButton">@drawable/ic_reset_black24</item>
         <item name="saveButton">@drawable/ic_save_black24</item>
         <item name="deleteButton">@drawable/ic_delete_black24</item>
-        <item name="settingMenu">@drawable/ic_setting_ex_black24</item>
+        <item name="settingMenu">@drawable/ic_xpl_settings_black</item>
         <item name="configMenu">@drawable/ic_json_black24</item>
         <item name="propMenu">@drawable/ic_prop_one_black24</item>
 
@@ -129,6 +202,22 @@
 
     <style name="AppThemeDark" parent="Theme.AppCompat">
         <item name="android:windowDisablePreview">true</item>
+        <!-- status bar matched to the action bar (both @color/colorPrimary) -->
+        <item name="android:statusBarColor">@color/colorPrimary</item>
+        <item name="uidChipBackground">@drawable/bg_uid_chip_dark</item>
+        <item name="android:windowBackground">@color/darkColorWindowBackground</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="actionBarStyle">@style/XplActionBar.Dark</item>
+        <item name="floatingPill">@drawable/bg_pill_dark</item>
+        <item name="floatingMenuIcon">@drawable/ic_xpl_burger_white</item>
+        <item name="floatingMoreIcon">@drawable/ic_xpl_more_white</item>
+        <item name="floatingSearchIcon">@drawable/ic_xpl_search_white</item>
+        <item name="fadeTop">@drawable/fade_top_dark</item>
+        <item name="fadeBottom">@drawable/fade_bottom_dark</item>
+        <item name="dialogBackground">@drawable/bg_dialog_dark</item>
+        <item name="alertDialogTheme">@style/XplDialogDark</item>
 
         <!-- Add the disabled hook color for dark theme -->
         <item name="colorDisabledHook">@color/darkDisabledHook</item>
@@ -137,10 +226,10 @@
         <item name="colorButtonText">@color/lightColorPrimaryButtonText</item>
 
 
-        <item name="expander">@drawable/expander_white</item>
+        <item name="expander">@drawable/ic_xpl_expander_white</item>
         <item name="hookError">@drawable/ic_error_outline_white_24dp</item>
         <item name="hookInstalled">@drawable/ic_done_white_24dp</item>
-        <item name="appPersistent">@drawable/ic_settings_backup_restore_white_24dp</item>
+        <item name="appPersistent">@drawable/ic_xpl_persistent_white</item>
         <item name="appSettings">@drawable/ic_settings_white_24dp</item>
 
         <item name="hookMenu">@drawable/hook_white24</item>
@@ -148,7 +237,7 @@
         <item name="resetButton">@drawable/ic_reset_white24</item>
         <item name="saveButton">@drawable/ic_save_white24</item>
         <item name="deleteButton">@drawable/ic_delete_white24</item>
-        <item name="settingMenu">@drawable/ic_setting_ex_white24</item>
+        <item name="settingMenu">@drawable/ic_xpl_settings_white</item>
         <item name="configMenu">@drawable/ic_json_white24</item>
         <item name="propMenu">@drawable/ic_prop_one_white24</item>
         <item name="logsButton">@drawable/ic_file_one_white24</item>

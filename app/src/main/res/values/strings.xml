@@ -1128,4 +1128,12 @@
     </string-array>
 
     <string name="pro_fingerprint" translatable="false">1062ae961d78854f6c9cd872c4388232849c799</string>
+    <!-- Shown in the title bar / floating pill of the app list screen only; the launcher label is untouched -->
+    <string name="app_name_ui">XPrivacyLua Selena</string>
+    <string name="menu_floating_ui">Floating pills UI</string>
+    <string name="menu_floating_ui_desc">Header as floating pills instead of a title bar</string>
+    <string name="menu_open_drawer">Menu</string>
+    <string name="menu_more">More</string>
+    <string name="restart_required">The header is rebuilt when the app starts. Restart now to apply the change?</string>
+    <string name="restart_now">Restart now</string>
 </resources>

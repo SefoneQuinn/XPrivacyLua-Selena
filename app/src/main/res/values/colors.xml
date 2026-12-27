@@ -1,7 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#AA3939</color>
-    <color name="colorPrimaryDark">#D94C4C</color>
+    <!-- Gray purple: title bar (colorPrimary) and status bar (colorPrimaryDark) intentionally
+         the SAME value so the two bars can never drift apart again -->
+    <color name="colorPrimary">#5E5566</color>
+    <color name="colorPrimaryDark">#5E5566</color>
+
+    <!-- UID chip behind the uid on the app list item -->
+    <!-- Window background, so the fades and the transparent navigation bar blend into the list -->
+    <color name="lightColorWindowBackground">#FAFAFA</color>
+    <color name="darkColorWindowBackground">#303030</color>
+
+    <!-- Rounded prompt surface -->
+    <color name="lightColorDialogBackground">#FFFFFF</color>
+    <color name="darkColorDialogBackground">#3A3A3A</color>
+    <color name="lightColorDialogStroke">#1F000000</color>
+    <color name="darkColorDialogStroke">#33FFFFFF</color>
+
+    <!-- Fully transparent end of the scroll fades (same RGB as the window background, no fringing) -->
+    <color name="lightColorFadeClear">#00FAFAFA</color>
+    <color name="darkColorFadeClear">#00303030</color>
+
+    <!-- Floating pill behind the header controls -->
+    <color name="lightColorFloatingPill">#1A5E5566</color>
+    <color name="lightColorFloatingPillStroke">#335E5566</color>
+    <color name="darkColorFloatingPill">#2E5E5566</color>
+    <color name="darkColorFloatingPillStroke">#4D5E5566</color>
+
+    <color name="lightColorUidChip">#335E5566</color>
+    <color name="darkColorUidChip">#4D5E5566</color>
     <color name="colorAccent">#5FA8D3 </color>
     <color name="colorUnsavedSetting">#D94C4C</color>
 
