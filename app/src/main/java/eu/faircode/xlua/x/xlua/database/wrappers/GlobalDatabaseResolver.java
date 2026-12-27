@@ -329,7 +329,7 @@ public class GlobalDatabaseResolver {
                 Log.d(TAG, "Finished Organizing old Settings to ensure no Ghost UIDs / Duplicates! Count=" + organized.size());
 
             List<SettingReMappedItem.Setting_legacy> final_list = new ArrayList<>();
-            for(LinkedHashMap.Entry<String, LinkedHashMap<String, SettingReMappedItem.Setting_legacy>> entry : organized.entrySet()) {
+            for(Map.Entry<String, LinkedHashMap<String, SettingReMappedItem.Setting_legacy>> entry : organized.entrySet()) {
                 String category = entry.getKey();
                 Map<String, SettingReMappedItem.Setting_legacy> settings = entry.getValue();
                 if(settings == null || settings.isEmpty() || category == null)
@@ -542,7 +542,7 @@ public class GlobalDatabaseResolver {
             Log.d(TAG, "Total Categories for UID Compression=" + map.size());
 
         List<T> final_output = new ArrayList<>();
-        for(LinkedHashMap.Entry<String, LinkedHashMap<String, T>> entry : map.entrySet()) {
+        for(Map.Entry<String, LinkedHashMap<String, T>> entry : map.entrySet()) {
             String category = entry.getKey();
             Map<String, T> block = entry.getValue();
             if(ObjectUtils.anyNull(category, block))

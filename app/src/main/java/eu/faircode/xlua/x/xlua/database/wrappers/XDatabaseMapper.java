@@ -131,7 +131,7 @@ public class XDatabaseMapper {
             Log.d(TAG, "Total Categories for UID Compression=" + map.size());
 
         List<T> final_output = new ArrayList<>();
-        for(LinkedHashMap.Entry<String, LinkedHashMap<String, T>> entry : map.entrySet()) {
+        for(Map.Entry<String, LinkedHashMap<String, T>> entry : map.entrySet()) {
             String category = entry.getKey();
             Map<String, T> block = entry.getValue();
             if(ObjectUtils.anyNull(category, block))
