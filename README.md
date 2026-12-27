@@ -23,25 +23,23 @@ Motivation
 ------------
 
 <details>
-<summary>Click here for Blah Blah ....  </summary>
- Just wanted to carry on this Project with my own flavours that's about it. <br><br>
-Many years later here I am, following in the path of the Computer, Ive become less paranoid now as I am trying to be a more open person. I still had a vision and when I Seen M66B will Discontinue XPrivacyLua my I seized the moment to use this app for a base of what I visioned.<br>
-Now with the support from the Community, I shall build a Powerful Application that will ensure tracking from Applications, all the while being FOSS, Free, No Analytics, No Ads...<br>
-Many changes were made (100k+ Lines of Code Contributed many more Modified) to make it into the monster it is Now. If an Application Somehow Slips through, I spend many Hours and Days Reverse Engineering these Applications to ensure XPL-EX will always succeed in making you un identifiable.<br><br><br>
-
-<div align="center"> My name is ObbedCode, join me on this Adventure giving Privacy back to the Users, and giving a big F*ck you to Big Data, and the Three letter agencies. Much love <3 </div><br>
+<summary>Click to See Motivation  </summary>
+ Just wanted to carry on this Project with my own flavours that's about it. <br>
 </details>
 
 <br><br>
 Installation / Requirements
 ------------
 
-* Install [Magisk](https://www.xda-developers.com/how-to-install-magisk/)
-* Android 6-7: download, install, and activate [Xposed](http://forum.xda-developers.com/xposed)
-* Android 8.1-12: download, install, and activate [LSPosed](https://forum.xda-developers.com/t/lsposed-xposed-framework-8-0-11-0-edxposed-alternetive.4228973/) ~~or [EdXposed](https://forum.xda-developers.com/t/official-edxposed-the-successor-of-xposed-oreo-pie-q-r-2020-07-19.4070199)~~
-* Download, install, and activate [XPL-EX]()
+* Install [Magisk](https://www.xda-developers.com/how-to-install-magisk/) [Legacy]
+* Install [Modern Magisk](https://github.com/topjohnwu/magisk/releases/)
 
-LSPosed: please make sure that any app you want to restrict is [in the 'scope'](https://github.com/LSPosed/LSPosed/wiki/How-to-use-it#install--activate-modules) of LSposed.
+* Android 6-7: download, install, and activate [Xposed](http://forum.xda-developers.com/xposed) [Legacy]
+* Android 8.1-12: download, install, and activate [LSPosed](https://forum.xda-developers.com/t/lsposed-xposed-framework-8-0-11-0-edxposed-alternetive.4228973/)
+* Android 8.1-17 download, install, and activate [Vector](https://github.com/JingMatrix/Vector/) [Modern Xposed] 
+* Download, install, and activate [XPL-EX](https://github.com/SefoneQuinn/XPrivacyLua-Selena/)
+
+LSPosed/Vector: please make sure that any app you want to restrict is [in the 'scope'](https://github.com/LSPosed/LSPosed/wiki/How-to-use-it#install--activate-modules) of LSposed.
 <br><br>
 Targeted APIs:
 
@@ -113,7 +111,7 @@ Targeted APIs:
 
 
 
-To have a more Fine Tuning over Controlling the List of Applications that Certain apps Can see please refer to use [HMA (HideMyAppList)](https://github.com/Dr-TSNG/Hide-My-Applist)<br>
+To have a more Fine Tuning over Controlling the List of Applications that Certain apps Can see please refer to use [HMA (HideMyAppList)](https://github.com/Dr-TSNG/Hide-My-Applist) [HMA-OSS](https://github.com/frknkrc44/HMA-OSS) [Alternative] <br>
 To Spoof your GPS Location please use [GPS Setter](https://github.com/jqssun/android-gps-setter)<br>
 For best Android Ad Blocker [AdAway](https://adaway.org/)<br>
 For great Firewall Solution stronger than as Simple Permission Based Firewall (cough cough *GOS*) use [InviZible](https://github.com/Gedsh/InviZible)<br>
@@ -154,8 +152,7 @@ Resources
 [Legacy FAQ HELP] <br>
 *FAQ, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/master/FAQ.md) for a list of often asked questions. (XPrivacy-Lua)* 
 
-<br>
-[Legacy API HELP] <be>
+[Legacy API HELP] <br>
 *API Usage, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/new/APIHELP.md)*
 
 <br>
@@ -169,11 +166,9 @@ Credits / Help
 [Original Dev] <br>
 *Original Dev [M66B](https://github.com/M66B)*
 
-<br>
 [Pre Fork] <br>
 *VDInfos Dev [VD-8](https://github.com/VD171/VD-Infos)*
 
-<br>
 [Pre Fork] <br>
 *Detections research etc. [HUBERTH](https://t.me/HubertHub)*
 
