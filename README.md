@@ -187,25 +187,32 @@ bitcoincash:qz5scaha4gyh92pjw5z5uhuy33sm2rdh5v0tpw2ggm
 
 Resources
 ------------
-*FAQ, See [here](https://github.com/0bbedCode/XPL-EX/blob/master/FAQ.md) for a list of often asked questions. (XPrivacy-Lua)* <br>
-*API Usage, See [here](https://github.com/0bbedCode/XPL-EX/blob/new/APIHELP.md)*
+[Legacy FAQ HELP] 
+*FAQ, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/master/FAQ.md) for a list of often asked questions. (XPrivacy-Lua)* 
 
 <br>
+[Legacy API HELP]
+*API Usage, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/new/APIHELP.md)*
 
-*Telegram, [Announcement Channel](https://t.me/xpl_ex)*
 <br>
-*Telegram, [Discussion Group](https://t.me/XPL_EX_CHAT)*
+*Telegram, [Announcement Channel] [Removed] 
+<br>
+*Telegram, [Discussion Group] [Removed] 
 <br><br>
 
 Credits / Help
 ------------
 
 <br>
-
+[Original Dev]
 *Original Dev [M66B](https://github.com/M66B)*
+
 <br>
+[Pre Fork]
 *VDInfos Dev [VD-8](https://github.com/VD171/VD-Infos)*
+
 <br>
+[Pre Fork]
 *Detections research etc. [HUBERTH](https://t.me/HubertHub)*
 
 
