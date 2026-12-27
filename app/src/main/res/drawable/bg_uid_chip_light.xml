@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UID chip on the app list item: rounded container behind the uid -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/lightColorUidChip" />
+    <corners android:radius="9dp" />
+</shape>

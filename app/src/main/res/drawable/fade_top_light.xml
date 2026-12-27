@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scroll edge fade: opaque at the top edge, transparent into the list -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="@color/lightColorWindowBackground"
+        android:endColor="@color/lightColorFadeClear" />
+</shape>

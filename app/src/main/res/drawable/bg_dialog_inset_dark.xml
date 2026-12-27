@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same surface, inset from the screen edges so the rounding is never clipped -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="16dp"
+    android:insetRight="16dp"
+    android:insetTop="8dp"
+    android:insetBottom="8dp"
+    android:drawable="@drawable/bg_dialog_dark" />
