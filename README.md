@@ -147,16 +147,15 @@ Demo/Pictures
 
 Donations
 ------------
-<br>
 No Donations are Accepted, Kindly Contribute to the Project Maintainance by Making Pull Requests, etc, Your Contribution is Appreciated.
 
 Resources
 ------------
-[Legacy FAQ HELP] 
+[Legacy FAQ HELP] <br>
 *FAQ, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/master/FAQ.md) for a list of often asked questions. (XPrivacy-Lua)* 
 
 <br>
-[Legacy API HELP]
+[Legacy API HELP] <be>
 *API Usage, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/new/APIHELP.md)*
 
 <br>
@@ -167,17 +166,15 @@ Resources
 
 Credits / Help
 ------------
-
-<br>
-[Original Dev]
+[Original Dev] <br>
 *Original Dev [M66B](https://github.com/M66B)*
 
 <br>
-[Pre Fork]
+[Pre Fork] <br>
 *VDInfos Dev [VD-8](https://github.com/VD171/VD-Infos)*
 
 <br>
-[Pre Fork]
+[Pre Fork] <br>
 *Detections research etc. [HUBERTH](https://t.me/HubertHub)*
 
 
