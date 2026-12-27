@@ -39,8 +39,8 @@ android {
         applicationId "eu.faircode.xlua"
         minSdk 23
         targetSdk 34
-        versionCode 155
-        versionName "1.5.5"
+        versionCode 157
+        versionName "1.5.7"
         archivesBaseName = "XPL-EX-v$versionName-$versionCode"
     }
 
