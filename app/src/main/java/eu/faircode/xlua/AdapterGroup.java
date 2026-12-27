@@ -47,6 +47,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatCheckBox;
 import androidx.recyclerview.widget.RecyclerView;
 
+import eu.faircode.xlua.XTaskEngine;
 import eu.faircode.xlua.api.hook.LuaHooksGroup;
 import eu.faircode.xlua.api.hook.XLuaHook;
 
@@ -54,6 +55,7 @@ import eu.faircode.xlua.api.xstandard.interfaces.IDividerKind;
 import eu.faircode.xlua.ui.GroupHelper;
 import eu.faircode.xlua.ui.HookWarnings;
 import eu.faircode.xlua.ui.dialogs.HookWarningDialog;
+import eu.faircode.xlua.x.ui.dialogs.XDialog;
 import eu.faircode.xlua.ui.interfaces.ILoader;
 import eu.faircode.xlua.utilities.SettingUtil;
 import eu.faircode.xlua.x.Str;
@@ -165,9 +167,8 @@ public class AdapterGroup extends RecyclerView.Adapter<AdapterGroup.ViewHolder> 
                     TextView tvException = alert.findViewById(R.id.tvException);
                     tvException.setText(Html.fromHtml(sb.toString()));
 
-                    new AlertDialog.Builder(view.getContext())
+                    XDialog.builder(view.getContext())
                             .setView(alert)
-                            .create()
                             .show();
                     break;
 
@@ -203,72 +204,165 @@ public class AdapterGroup extends RecyclerView.Adapter<AdapterGroup.ViewHolder> 
     AdapterGroup() { setHasStableIds(true); }
     AdapterGroup(ILoader loader) { this(); this.fragmentLoader = loader; }
 
-    @SuppressLint("NotifyDataSetChanged")
-    void set(AppXpPacket app, List<XHook> hooks, Context context, IFinished onFinished) {
-        this.app = app;
-        TryRun.silent(() -> {
-            Map<String, LuaHooksGroup> map = new HashMap<>();
+    // ------------------------------------------------------------------------------------------
+    // Group computation is cached and off the main thread.
+    //
+    // This used to run in full for every row on every bind: a map build, a groups x assignments
+    // nested loop, a Resource.getIdentifier() per group (milliseconds each), a HookWarnings lookup
+    // per group, a Collator sort, and then a notifyDataSetChanged on the nested adapter. The list
+    // stuttered even when scrolled slowly because of it.
+    // ------------------------------------------------------------------------------------------
+
+    private static final Map<String, GroupMeta> GROUP_META = new HashMap<>();
+    private static final android.util.LruCache<String, List<LuaHooksGroup>> GROUPS_CACHE =
+            new android.util.LruCache<>(48);
+
+    private static final class GroupMeta {
+        final int id;
+        final String title;
+        final boolean hasWarning;
+
+        GroupMeta(int id, String title, boolean hasWarning) {
+            this.id = id;
+            this.title = title;
+            this.hasWarning = hasWarning;
+        }
+    }
+
+    /** Cheap identity of "this app with this hook set and this assignment state". */
+    private static String cacheKey(AppXpPacket app, List<XHook> hooks) {
+        int assignHash = 0;
+        if (app != null)
+            for (AssignmentPacket a : app.assignments) {
+                if (a == null)
+                    continue;
+
+                String id = a.getHookId();
+                assignHash = assignHash * 31 + (id == null ? 0 : id.hashCode());
+                // a.used is a long: fold it in as a hash instead of widening (int) the accumulator,
+                // which javac rejects as a lossy conversion
+                assignHash = assignHash * 31 + (a.installed >= 0 ? 1 : 0) + (a.exception != null ? 7 : 0)
+                        + (a.restricted ? 13 : 0) + Long.hashCode(a.used);
+            }
+
+        // identity of the selected-hook list, so a reload that rebuilds it always misses the cache
+        // while plain scrolling (same instance) always hits it - and that costs O(1)
+        return (app == null || app.packageName == null ? "?" : app.packageName)
+                + "#" + System.identityHashCode(hooks)
+                + "#" + (hooks == null ? 0 : hooks.size())
+                + "#" + assignHash;
+    }
+
+    /** Title / warning / resource id for a hook group - resolved once per session, never per bind. */
+    private static GroupMeta metaFor(Context context, String groupName) {
+        GroupMeta meta = GROUP_META.get(groupName);
+        if (meta != null)
+            return meta;
+
+        Resources resources = context.getResources();
+        String name = groupName.toLowerCase().replaceAll("[^a-z]", "_");
+        int id = resources.getIdentifier("group_" + name, "string", context.getPackageName());
+        meta = new GroupMeta(id, (id > 0 ? resources.getString(id) : groupName),
+                HookWarnings.hasWarning(context, groupName));
+        GROUP_META.put(groupName, meta);
+        return meta;
+    }
+
+    /** No UI, no context lookups beyond the cached metadata: safe on a worker thread. */
+    private static List<LuaHooksGroup> computeGroups(AppXpPacket app, List<XHook> hooks, Context context) {
+        Map<String, LuaHooksGroup> map = new HashMap<>();
+        if (hooks != null)
             for (XHook hook : hooks) {
-                if(!Str.isEmpty(hook.group) &&
-                        !hook.group.toLowerCase().startsWith("intercept.") &&
-                        (hook.enabled == null || Boolean.TRUE.equals(hook.enabled))) {
+                if (!Str.isEmpty(hook.group)
+                        && !hook.group.toLowerCase().startsWith("intercept.")
+                        && (hook.enabled == null || Boolean.TRUE.equals(hook.enabled))) {
                     LuaHooksGroup group = map.get(hook.group);
-                    if(group == null) {
+                    if (group == null) {
                         group = new LuaHooksGroup();
                         map.put(hook.group, group);
 
-                        Resources resources = context.getResources();
-                        String name = hook.group.toLowerCase().replaceAll("[^a-z]", "_");
-                        group.id = resources.getIdentifier("group_" + name, "string", context.getPackageName());
+                        GroupMeta meta = metaFor(context, hook.group);
+                        group.id = meta.id;
                         group.name = hook.group;
-                        group.title = (group.id > 0 ? resources.getString(group.id) : hook.group);
+                        group.title = meta.title;
                         group.groupId = GroupHelper.getGroupId(group.name);
-                        group.hasWarning = HookWarnings.hasWarning(context, group.name);
+                        group.hasWarning = meta.hasWarning;
                     }
 
                     group.hooks.add(hook);
                 }
             }
 
-            for (String groupId : map.keySet()) {
-                for (AssignmentPacket assignment : app.assignments) {
-                    if(assignment.hookObj != null && !Str.isEmpty(assignment.getHookId())) {
-                        String groupName = assignment.hookObj.group;
-                        if(!Str.isEmpty(groupName) &&
-                                !groupName.toLowerCase().startsWith("intercept.") &&
-                                (assignment.hookObj.enabled == null || Boolean.TRUE.equals(assignment.hookObj.enabled))) {
-                            if (assignment.hookObj.group.equals(groupId)) {
-                                LuaHooksGroup group = map.get(groupId);
-                                if(group == null)
-                                    continue;
+        if (app != null)
+            for (AssignmentPacket assignment : app.assignments) {
+                if (assignment.hookObj == null || Str.isEmpty(assignment.getHookId()))
+                    continue;
 
-                                if (assignment.exception != null)
-                                    group.exception = true;
-                                if (assignment.installed >= 0)
-                                    group.installed++;
-                                if(assignment.hookObj.optional)
-                                    group.optional++;
-                                if (assignment.restricted)
-                                    group.used = Math.max(group.used, assignment.used);
+                String groupName = assignment.hookObj.group;
+                if (Str.isEmpty(groupName) || groupName.toLowerCase().startsWith("intercept."))
+                    continue;
+                if (!(assignment.hookObj.enabled == null || Boolean.TRUE.equals(assignment.hookObj.enabled)))
+                    continue;
 
-                                group.assigned++;
-                            }
-                        }
-                    }
-                }
+                // direct lookup - the old code looped every group for every assignment
+                LuaHooksGroup group = map.get(groupName);
+                if (group == null)
+                    continue;
+
+                if (assignment.exception != null)
+                    group.exception = true;
+                if (assignment.installed >= 0)
+                    group.installed++;
+                if (assignment.hookObj.optional)
+                    group.optional++;
+                if (assignment.restricted)
+                    group.used = Math.max(group.used, assignment.used);
+
+                group.assigned++;
             }
 
-            this.groups = new ArrayList<>(map.values());
-            final Collator collator = Collator.getInstance(Locale.getDefault());
-            collator.setStrength(Collator.SECONDARY); // Case insensitive, process accents etc
-            Collections.sort(this.groups, (group1, group2) -> collator.compare(group1.groupId, group2.groupId));
+        List<LuaHooksGroup> list = new ArrayList<>(map.values());
+        final Collator collator = Collator.getInstance(Locale.getDefault());
+        collator.setStrength(Collator.SECONDARY); // Case insensitive, process accents etc
+        Collections.sort(list, (group1, group2) -> collator.compare(group1.groupId, group2.groupId));
+        return list;
+    }
 
-            TryRun.onMain(() -> {
-                notifyDataSetChanged();//Invoke to Update the UI
-                //Invoke parent
-                if(onFinished != null) {
+    @SuppressLint("NotifyDataSetChanged")
+    void set(final AppXpPacket app, final List<XHook> hooks, final Context context, final IFinished onFinished) {
+        this.app = app;
+        final String key = cacheKey(app, hooks);
+
+        List<LuaHooksGroup> cached = GROUPS_CACHE.get(key);
+        if (cached != null) {
+            this.groups = cached;
+            TryRun.silent(() -> {
+                notifyDataSetChanged();
+                if (onFinished != null)
                     onFinished.onFinish();
-                }
+            });
+            return;
+        }
+
+        // Cache miss: show the row immediately, do the work on a worker thread, apply when it lands.
+        // Nothing here may block the frame that is binding this row.
+        this.groups = Collections.emptyList();
+        TryRun.silent(this::notifyDataSetChanged);
+
+        final Context appContext = context.getApplicationContext();
+        XTaskEngine.run("app-groups", () -> computeGroups(app, hooks, appContext), computed -> {
+            if (computed == null)
+                return;
+
+            GROUPS_CACHE.put(key, computed);
+            if (this.app != app)
+                return;   // the row was rebound to another app while we were working
+
+            this.groups = computed;
+            TryRun.silent(() -> {
+                notifyDataSetChanged();
+                if (onFinished != null)
+                    onFinished.onFinish();
             });
         });
     }

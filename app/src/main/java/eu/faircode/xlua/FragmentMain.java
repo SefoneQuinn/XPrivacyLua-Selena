@@ -49,6 +49,9 @@ import java.util.Locale;
 import java.util.Objects;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.Group;
 import androidx.fragment.app.Fragment;
@@ -120,6 +123,58 @@ public class FragmentMain extends Fragment implements ILoader {
 
         // Initialize app list
         RecyclerView rvApplication = main.findViewById(R.id.rvApplication);
+        // Edge to edge in both modes: the rows scroll underneath the header and the filter pill,
+        // the top fade sits over them, and the bottom fade clears the navigation bar.
+        spGroup = main.findViewById(R.id.spGroup);
+        // keep the group name vertically centred inside the pill on every density/theme
+        spGroup.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final View fadeTop = main.findViewById(R.id.fadeTop);
+        final View fadeBottom = main.findViewById(R.id.fadeBottom);
+        // built from the theme at runtime (window background -> fully transparent), so light and
+        // dark both look right without a per-mode drawable
+        if (fadeTop != null)
+            fadeTop.setBackground(XUtil.createFade(requireContext(), true, 0));
+        if (fadeBottom != null)
+            fadeBottom.setBackground(XUtil.createFade(requireContext(), false, 0));
+        final float density = getResources().getDisplayMetrics().density;
+        final int pillRow = Math.round(52 * density);
+        final int filterPill = Math.round(44 * density);
+        final int gap = Math.round(6 * density);
+
+        ViewCompat.setOnApplyWindowInsetsListener(main, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            boolean floating = ActivityMain.isFloatingUi();
+
+            // the new UI starts the list at the very top of the screen, so the status bar
+            // height is part of the offset there; classical already starts below the bar
+            int headerTop = floating ? bars.top : 0;
+            int filterTop = headerTop + (floating ? pillRow : 0) + gap;
+            int listTop = filterTop + filterPill + gap;
+            int listBottom = bars.bottom;
+
+            rvApplication.setPadding(bars.left, listTop, bars.right, listBottom);
+            // keep the pull-to-refresh spinner below the header instead of behind the pills
+            swipeRefresh.setProgressViewOffset(false, listTop, listTop + Math.round(80 * density));
+
+            ViewGroup.MarginLayoutParams sp = (ViewGroup.MarginLayoutParams) spGroup.getLayoutParams();
+            sp.topMargin = filterTop;
+            spGroup.setLayoutParams(sp);
+
+            if (fadeTop != null) {
+                ViewGroup.LayoutParams lp = fadeTop.getLayoutParams();
+                lp.height = listTop + gap;
+                fadeTop.setLayoutParams(lp);
+            }
+
+            if (fadeBottom != null) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fadeBottom.getLayoutParams();
+                lp.bottomMargin = listBottom;
+                fadeBottom.setLayoutParams(lp);
+            }
+
+            return insets;
+        });
+
         //new FastScrollerBuilder(rvApplication).useMd2Style().build();
 
         rvApplication.setHasFixedSize(false);
@@ -139,6 +194,10 @@ public class FragmentMain extends Fragment implements ILoader {
 
         llm.setAutoMeasureEnabled(true);
         rvApplication.setLayoutManager(llm);
+        // Keep a screenful of rows ready and drop the change animations: rebinding a recycler row
+        // that is already on screen should never trigger an animation or a fresh measure.
+        rvApplication.setItemViewCacheSize(16);
+        rvApplication.setItemAnimator(null);
         rvAdapter = new AdapterApp(getActivity(), this, warn);
         rvApplication.setAdapter(rvAdapter);
 

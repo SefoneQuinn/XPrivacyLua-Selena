@@ -19,6 +19,8 @@
 
 package eu.faircode.xlua;
 
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.app.Notification;
@@ -189,6 +191,21 @@ public class XUtil {
                 "cancelAsUser", String.class, int.class, UserHandle.class);
         mCancelAsUser.invoke(nm, tag, id, XUtil.getUserHandle(userid));
         Log.i(TAG, "Cancelled " + tag + ":" + id + " as " + userid);
+    }
+
+    /**
+     * Scroll-edge fade, built from the theme at runtime: it is the window background colour fading
+     * to fully transparent (same RGB, alpha 0), so light and dark are both correct without any
+     * per-mode drawable or colour values to keep in sync.
+     */
+    public static Drawable createFade(Context context, boolean fromTop, int heightPx) {
+        int base = resolveColor(context, android.R.attr.colorBackground);
+        int clear = base & 0x00FFFFFF;            // same colour, alpha 0 -> a true transparent fade
+        int[] colors = fromTop ? new int[]{base, clear} : new int[]{clear, base};
+        GradientDrawable gradient = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        gradient.setShape(GradientDrawable.RECTANGLE);
+        return gradient;
     }
 
     public static int resolveColor(Context context, int attr) {

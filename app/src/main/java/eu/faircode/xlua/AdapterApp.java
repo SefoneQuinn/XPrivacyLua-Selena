@@ -21,6 +21,7 @@ package eu.faircode.xlua;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -44,6 +45,7 @@ import android.widget.Toast;
 
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -61,6 +63,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import eu.faircode.xlua.x.ui.core.AppIconCache;
 import eu.faircode.xlua.api.hook.XLuaHook;
 import eu.faircode.xlua.api.hook.assignment.LuaAssignmentPacket;
 
@@ -102,6 +105,10 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
     private List<String> collection = new ArrayList<>();
     private boolean dataChanged = false;
     private List<XHook> hooks = new ArrayList<>();
+
+    /** package -> hooks that apply to it; built off the UI thread by the task engine */
+    private volatile Map<String, List<XHook>> hookIndex = null;
+    private int hookIndexKey = 0;
     private final List<AppXpPacket> all = new ArrayList<>();
     private List<AppXpPacket> filtered = new ArrayList<>();
     private final Map<String, Boolean> expanded = new HashMap<>();
@@ -384,12 +391,50 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                     AssignHooksCommand.call(context, AssignmentsPacket.create(app.uid, app.packageName, hookIds, !assign, app.forceStop)));
         }
 
+        // what this row is currently bound to, and what its nested adapter already holds
+        AppXpPacket boundApp = null;
+        List<XHook> boundHooks = null;
+        int boundHooksSize = -1;
+        boolean systemBackground = false;
+        private AppXpPacket groupsApp = null;
+        private int groupsHooksSize = -1;
+
         void updateExpand() {
-            AppXpPacket app = filtered.get(getAdapterPosition());
+            AppXpPacket app = boundApp;
+            if (app == null) {
+                int position = getAdapterPosition();
+                if (position == RecyclerView.NO_POSITION || position >= filtered.size())
+                    return;
+
+                app = filtered.get(position);
+            }
+
             boolean isExpanded = (group == null && expanded.containsKey(app.packageName) && Boolean.TRUE.equals(expanded.get(app.packageName)));
             ivExpander.setImageLevel(isExpanded ? 1 : 0);
             ivExpander.setVisibility(group == null ? View.VISIBLE : View.INVISIBLE);
             grpExpanded.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+            if (isExpanded)
+                ensureGroups();
+        }
+
+        /**
+         * Populate the nested group adapter on demand. The groups themselves are computed on a
+         * worker thread and cached (AdapterGroup), so a cache hit just binds; a miss binds an
+         * empty list and fills in when the work lands. Never on the frame that scrolls.
+         */
+        void ensureGroups() {
+            if (boundApp == null || boundHooks == null)
+                return;
+
+            if (groupsApp == boundApp && groupsHooksSize == boundHooks.size())
+                return;
+
+            groupsApp = boundApp;
+            groupsHooksSize = boundHooks.size();
+            adapter.set(boundApp, boundHooks, itemView.getContext(), () -> {
+                updateExpand();
+                wire();
+            });
         }
     }
 
@@ -412,7 +457,19 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
     //    }
     //}
 
+    /** signature of the last applied data set, so an identical reload is a no-op */
+    private int lastSetSignature = 0;
+
     void set(List<String> collection, List<XHook> hooks, List<AppXpPacket> apps) {
+        // the loader can fire again for the same data (compose/return to the screen); rebuilding
+        // the whole list for it is what made the page flash and stutter
+        final int signature = (hooks == null ? 0 : hooks.size() * 31)
+                + (collection == null ? 0 : collection.size() * 17)
+                + (apps == null ? 0 : apps.size() * 7)
+                + (group == null ? 0 : group.hashCode())
+                + (show == null ? 0 : show.ordinal());
+        boolean firstLoad = lastSetSignature == 0;
+
         this.dataChanged = (this.hooks.size() != hooks.size());
         for (int i = 0; i < this.hooks.size() && !this.dataChanged; i++) {
             XHook hook = this.hooks.get(i);
@@ -428,6 +485,12 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             if (!Str.areEqual(hook.group, other.group) || !hook.getObjectId().equals(other.getObjectId()))
                 this.dataChanged = true;
         }
+
+        if (!firstLoad && !this.dataChanged && signature == lastSetSignature) {
+            Log.i(TAG, "Set skipped, data unchanged (apps=" + apps.size() + ")");
+            return;
+        }
+        lastSetSignature = signature;
 
         Log.i(TAG, "Set collections=" + collection.size() +
                 " hooks=" + hooks.size() +
@@ -516,7 +579,59 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
 
         all.clear();
         all.addAll(apps);
+        rebuildHookIndex();
         getFilter().filter(query);
+    }
+
+    /**
+     * Matching every hook against every app is far too much work for a bind, so it is done once per
+     * load on a worker thread and reused until the hooks, the collection or the group change.
+     */
+    private void rebuildHookIndex() {
+        final List<XHook> snapshot = new ArrayList<>(hooks);
+        final List<String> col = new ArrayList<>(collection);
+        final String grp = group;
+        final List<AppXpPacket> apps = new ArrayList<>(all);
+
+        final int key = (grp == null ? 0 : grp.hashCode() * 31) + snapshot.size() * 17 + apps.size();
+        if (key == hookIndexKey && hookIndex != null)
+            return;
+        hookIndexKey = key;
+
+        XTaskEngine engine = ActivityMain.tasks();
+        if (engine == null) {
+            hookIndex = buildHookIndex(snapshot, col, grp, apps);
+            return;
+        }
+
+        engine.submit("adapter-hook-index", () -> buildHookIndex(snapshot, col, grp, apps), index -> {
+            hookIndex = index;
+            notifyDataSetChanged();
+        });
+    }
+
+    private static Map<String, List<XHook>> buildHookIndex(
+            List<XHook> hooks, List<String> collection, String group, List<AppXpPacket> apps) {
+        Map<String, List<XHook>> index = new HashMap<>(Math.max(16, apps.size()));
+        for (AppXpPacket app : apps) {
+            if (app == null || app.packageName == null)
+                continue;
+            List<XHook> forApp = new ArrayList<>();
+            for (XHook hook : hooks) {
+                if (hook == null)
+                    continue;
+                if (group != null && !group.equals(hook.group))
+                    continue;
+                try {
+                    if (hook.isAvailable(app.packageName, collection))
+                        forApp.add(hook);
+                } catch (Throwable ignored) {
+                    // one malformed hook must not take the whole index down
+                }
+            }
+            index.put(app.packageName, forApp);
+        }
+        return index;
     }
 
     void setShow(enumShow value) {
@@ -530,6 +645,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         if (!Objects.equals(group, name)) {
             group = name;
             this.dataChanged = true;
+            rebuildHookIndex();
             getFilter().filter(query);
         }
     }
@@ -801,48 +917,125 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
 
     @Override
     public void onBindViewHolder(final ViewHolder holder, int position) {
+        // a single malformed row must never take the list (or the app) down with it
+        try {
+            bind(holder, position);
+        } catch (Throwable e) {
+            Log.e(TAG, "bind failed at " + position + ": " + e);
+        }
+    }
+
+    /** Same text is not re-set: TextView.setText() with an equal value still forces a layout pass. */
+    private static void setText(TextView view, String text) {
+        if (text == null)
+            text = "";
+
+        CharSequence current = view.getText();
+        if (current == null || !text.contentEquals(current))
+            view.setText(text);
+    }
+
+    private int systemColor = Integer.MIN_VALUE;
+    private ColorStateList tintAccent = null;
+    private ColorStateList tintGrey = null;
+
+    private int systemColor(Context context) {
+        if (systemColor == Integer.MIN_VALUE)
+            systemColor = XUtil.resolveColor(context, R.attr.colorSystem);
+
+        return systemColor;
+    }
+
+    private ColorStateList accentTint(Context context) {
+        if (tintAccent == null)
+            tintAccent = ColorStateList.valueOf(context.getResources().getColor(R.color.colorAccent, null));
+        return tintAccent;
+    }
+
+    private ColorStateList greyTint(Context context) {
+        if (tintGrey == null)
+            tintGrey = ColorStateList.valueOf(context.getResources().getColor(android.R.color.darker_gray, null));
+        return tintGrey;
+    }
+
+    /** Only used before the off-thread index exists; after that it is a map lookup. */
+    private List<XHook> filterHooksFor(String packageName) {
+        List<XHook> selected = new ArrayList<>();
+        for (XHook hook : hooks)
+            if (hook.isAvailable(packageName, collection) &&
+                    (group == null || group.equals(hook.group)))
+                selected.add(hook);
+
+        return selected;
+    }
+
+    private void bind(final ViewHolder holder, int position) {
+        if (position < 0 || position >= filtered.size())
+            return;
+
         holder.unWire();
         AppXpPacket app = filtered.get(position);
         app.setListener(holder);
 
-        Resources resources = holder.itemView.getContext().getResources();
+        Context context = holder.itemView.getContext();
 
-        // App icon
-        if (app.icon <= 0)
+        // App icon: straight from the cache, decoded off the UI thread on a miss. No ImageDecoder
+        // and no per-bind Glide request, which is what produced the 'unimplemented' decoder spam.
+        final String iconKey = AppIconCache.key(app.packageName, app.icon, iconSize);
+        Bitmap cachedIcon = AppIconCache.get(iconKey);
+        holder.ivIcon.setTag(iconKey);
+        if (cachedIcon != null)
+            holder.ivIcon.setImageBitmap(cachedIcon);
+        else {
             holder.ivIcon.setImageResource(android.R.drawable.sym_def_app_icon);
-        else
-            UserClientAppContext.attachIcon(holder.itemView.getContext(), iconSize, holder.ivIcon, app.packageName, app.icon);
+            if (app.icon > 0) {
+                final String pkg = app.packageName;
+                final int iconRes = app.icon;
+                final ImageView target = holder.ivIcon;
+                XTaskEngine.run("app-icon", () -> AppIconCache.load(context, pkg, iconRes, iconSize), bitmap -> {
+                    if (bitmap != null && iconKey.equals(target.getTag()))
+                        target.setImageBitmap(bitmap);
+                });
+            }
+        }
 
+        // Background: one resolved colour for system apps, one constant otherwise.
+        if (app.system != holder.systemBackground) {
+            holder.systemBackground = app.system;
+            holder.itemView.setBackgroundColor(app.system ? systemColor(context) : 0);
+        }
 
-        // App info
-        holder.itemView.setBackgroundColor(app.system
-                ? XUtil.resolveColor(holder.itemView.getContext(), R.attr.colorSystem)
-                : resources.getColor(android.R.color.transparent, null));
-
-        holder.tvLabel.setText(app.label);
-        holder.tvUid.setText(Integer.toString(app.uid));
-        holder.tvPackage.setText(app.packageName);
+        setText(holder.tvLabel, app.label);
+        setText(holder.tvUid, Integer.toString(app.uid));
+        setText(holder.tvPackage, app.packageName);
         holder.ivPersistent.setVisibility(app.persistent ? View.VISIBLE : View.GONE);
 
-        List<XHook> selectedHooks = new ArrayList<>();
-        for (XHook hook : hooks)
-            if (hook.isAvailable(app.packageName, collection) &&
-                    (group == null || group.equals(hook.group)))
-                selectedHooks.add(hook);
+        // normal path: straight out of the off-thread index, falling back to matching inline only
+        // for the first frames, before the index is ready
+        Map<String, List<XHook>> index = hookIndex;
+        List<XHook> selectedHooks = (index == null ? null : index.get(app.packageName));
+        if (selectedHooks == null)
+            selectedHooks = filterHooksFor(app.packageName);
 
-        // Assignment info
-        holder.cbAssigned.setChecked(!app.getAssignments(group).isEmpty());
-        holder.cbAssigned.setButtonTintList(ColorStateList.valueOf(resources.getColor(
-                !selectedHooks.isEmpty() && app.getAssignments(group).size() == selectedHooks.size()
-                        ? R.color.colorAccent
-                        : android.R.color.darker_gray, null)));
+        // Assignment info - getAssignments() allocates and scans, so ask it once per bind
+        Collection<AssignmentPacket> assigned = app.getAssignments(group);
+        holder.cbAssigned.setChecked(!assigned.isEmpty());
+        holder.cbAssigned.setButtonTintList(!selectedHooks.isEmpty() && assigned.size() == selectedHooks.size()
+                ? accentTint(context)
+                : greyTint(context));
 
         holder.tvAndroid.setVisibility("android".equals(app.packageName) ? View.VISIBLE : View.GONE);
         holder.cbForceStop.setChecked(app.forceStop);
         holder.cbForceStop.setEnabled(!app.persistent);
-        holder.adapter.set(app, selectedHooks, holder.itemView.getContext(), () -> {
-            holder.updateExpand();
-            holder.wire();
-        });
+
+        // Groups are built only when the row is expanded, and then off the main thread - see
+        // ViewHolder.ensureGroups(). A collapsed row costs nothing.
+        holder.boundApp = app;
+        holder.boundHooks = selectedHooks;
+        holder.updateExpand();
+
+        // Attach the row's listeners. This must happen on every bind: unWire() above cleared them,
+        // and bind() no longer gets the GroupAdapter callback that used to call this.
+        holder.wire();
     }
 }

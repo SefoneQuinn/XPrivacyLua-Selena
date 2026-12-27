@@ -42,6 +42,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import de.robv.android.xposed.XC_MethodHook;
+import eu.faircode.xlua.x.data.utils.AndroidIdFormat;
 import eu.faircode.xlua.x.Str;
 import eu.faircode.xlua.x.StrConversionUtils;
 import eu.faircode.xlua.x.data.GroupedMap;
@@ -805,9 +806,27 @@ public class XParam extends XParamExtra {
     public Object getResult() throws Throwable {
         Object result = (this.field == null ? this.param.getResult() : this.field.get(null));
         if (DebugUtil.isDebug())
-            Log.i(TAG, "Get " + this.getPackageName() + ":" + this.getUid() + " result=" + result);
+            Log.i(TAG, "Get " + this.getPackageName() + ":" + this.getUid() + " result=" + describeForLog(result));
 
         return result;
+    }
+
+    /**
+     * Debug logging must never call toString() on the value it is describing. The value can be an
+     * instance whose toString() is itself hooked (NetworkInfo, WifiInfo, ...), so string
+     * concatenation here re-entered the hook from inside its own callback - which is how a broken
+     * toString hook turned into a crash inside NetworkInfoInterceptor.
+     */
+    private static String describeForLog(Object value) {
+        if (value == null)
+            return "null";
+        Class<?> type = value.getClass();
+        if (type == String.class || type == Integer.class || type == Long.class || type == Short.class
+                || type == Byte.class || type == Double.class || type == Float.class
+                || type == Boolean.class || type == Character.class || value instanceof Enum)
+            return String.valueOf(value);
+
+        return type.getName();
     }
 
     @SuppressWarnings("unused")
@@ -821,6 +840,16 @@ public class XParam extends XParamExtra {
 
     @SuppressWarnings("unused")
     public void setResult(Object result) throws Throwable {
+        // A script that ends up with nil (setting missing, early return, failed lookup) must never
+        // hand null back for a primitive return type: the hooking engine rejects that with
+        // "Hook returned null for a primitive return type" and the hooked app dies. Keep whatever
+        // the call already produced - i.e. the original value - and carry on.
+        if (result == null && this.field == null && this.returnType != null && this.returnType.isPrimitive()) {
+            Log.w(TAG, "Null result ignored for primitive return type " + this.returnType.getName()
+                    + " pkg=" + getPackageName());
+            return;
+        }
+
         if (result != null && !(result instanceof Throwable) && this.returnType != null) {
             result = DynamicType.coerceValue(this.returnType, result);
             if (!DynamicType.boxType(this.returnType).isInstance(result)) {
@@ -898,7 +927,16 @@ public class XParam extends XParamExtra {
 
 
     @SuppressWarnings("unused")
-    public String getSetting(String name) { synchronized (this.settings) { return (this.settings.containsKey(name) ? this.settings.get(name) : null); } }
+    public String getSetting(String name) {
+        String value;
+        synchronized (this.settings) {
+            value = this.settings.containsKey(name) ? this.settings.get(name) : null;
+        }
+
+        // Everything the Lua scripts read goes through here, so this is the one place that
+        // guarantees an Android ID is 16 hex characters no matter what is stored
+        return AndroidIdFormat.ensure(name, value);
+    }
 
     @SuppressWarnings("unused")
     public void putValue(String name, Object value, Object scope) {

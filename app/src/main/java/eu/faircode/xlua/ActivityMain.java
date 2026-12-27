@@ -22,11 +22,13 @@ package eu.faircode.xlua;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Color;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.preference.PreferenceManager;
@@ -40,11 +42,16 @@ import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.EditorInfo;
+import android.text.TextWatcher;
+import android.text.Editable;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.ListView;
+import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -58,9 +65,17 @@ import java.util.concurrent.Executors;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.SearchView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
@@ -70,6 +85,7 @@ import eu.faircode.xlua.api.hook.XLuaHook;
 import eu.faircode.xlua.api.xlua.call.CleanHooksCommand;
 import eu.faircode.xlua.api.xlua.provider.XLuaHookProvider;
 import eu.faircode.xlua.logger.XLog;
+import eu.faircode.xlua.x.ui.dialogs.XDialog;
 import eu.faircode.xlua.utilities.PrefUtil;
 import eu.faircode.xlua.x.Str;
 import eu.faircode.xlua.x.data.PrefManager;
@@ -119,6 +135,14 @@ public class ActivityMain extends ActivityBase {
 
     public static final PrefManager manager = PrefManager.create(null, PrefManager.SETTINGS_MAIN);
 
+    /** New UI (floating pills) vs classical UI (title bar). Classical keeps every other edit. */
+    public static final String PREF_FLOATING_UI = "floating_ui";
+
+    /** Background engine shared by this screen's list work (process-wide, see XTaskEngine.shared()). */
+    public static XTaskEngine tasks() { return XTaskEngine.shared(); }
+
+    private ArrayAdapterDrawer drawerArray = null;
+
     private final XBackup backup = new XBackup();
 
     @Override
@@ -162,12 +186,14 @@ public class ActivityMain extends ActivityBase {
         drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, R.string.app_name, R.string.app_name) {
             public void onDrawerClosed(View view) {
                 super.onDrawerClosed(view);
-                getSupportActionBar().setTitle(getString(R.string.app_name));
+                if (getSupportActionBar() != null)
+                    getSupportActionBar().setTitle(getString(R.string.app_name_ui));
             }
 
             public void onDrawerOpened(View drawerView) {
                 super.onDrawerOpened(drawerView);
-                getSupportActionBar().setTitle(getString(R.string.app_name));
+                if (getSupportActionBar() != null)
+                    getSupportActionBar().setTitle(getString(R.string.app_name_ui));
             }
         };
         drawerLayout.addDrawerListener(drawerToggle);
@@ -196,7 +222,7 @@ public class ActivityMain extends ActivityBase {
 
         final boolean forceEnglish = getIsForceEnglish();
 
-        final ArrayAdapterDrawer drawerArray = new ArrayAdapterDrawer(ActivityMain.this, R.layout.draweritem);
+        drawerArray = new ArrayAdapterDrawer(ActivityMain.this, R.layout.draweritem);
 
         if (!XposedUtil.isVirtualXposed())
             drawerArray.add(new DrawerItem(this, R.string.menu_notify_new, notifyNew, new DrawerItem.IListener() {
@@ -217,6 +243,15 @@ public class ActivityMain extends ActivityBase {
                 }
             }));*/
 
+
+        drawerArray.add(new DrawerItem(this, R.string.menu_floating_ui, isFloatingUi(), new DrawerItem.IListener() {
+            @Override
+            public void onClick(DrawerItem item) {
+                manager.putBoolean(PREF_FLOATING_UI, item.isChecked());
+                drawerArray.notifyDataSetChanged();
+                promptRestart();
+            }
+        }));
 
         drawerArray.add(new DrawerItem(this, R.string.menu_readme, new DrawerItem.IListener() {
             @Override
@@ -282,7 +317,7 @@ public class ActivityMain extends ActivityBase {
 
                     if(A_CODE.isSuccessful(code)) {
                         if(!oldTheme.equals(newTheme)) {
-                            setTheme(GetSettingExCommand.SETTING_THEME_DEFAULT.equals(newTheme) ? R.style.AppThemeDark : R.style.AppThemeLight);
+                            setTheme(GetSettingExCommand.SETTING_THEME_DEFAULT.equalsIgnoreCase(newTheme) ? R.style.AppThemeDark : R.style.AppThemeLight);
                             recreate();
                         }
                     }
@@ -369,6 +404,8 @@ public class ActivityMain extends ActivityBase {
 
 
         drawerList.setAdapter(drawerArray);
+        // Header: floating pills or the classical title bar
+        setupHeaderMode();
         //whatsNew
         initCore();
     }
@@ -645,6 +682,316 @@ public class ActivityMain extends ActivityBase {
 
     @SuppressLint("NonConstantResourceId")
     @Override
+    protected void onDestroy() {
+        // drop anything still in flight for this screen; the shared engine keeps running
+        XTaskEngine.shared().invalidate();
+        drawerArray = null;
+        super.onDestroy();
+    }
+
+    /**
+     * Re-laying the window out in place left the list mangled until a restart, so switching the
+     * header asks the user to restart instead - and does it for them when they say yes.
+     */
+    private void promptRestart() {
+        XDialog.builder(this)
+                .setTitle(R.string.menu_floating_ui)
+                .setMessage(R.string.restart_required)
+                .setPositiveButton(R.string.restart_now, (dialog, which) -> {
+                    if (drawerLayout != null)
+                        drawerLayout.closeDrawers();
+                    recreate();
+                })
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                    // revert the mark so the menu keeps telling the truth
+                    manager.putBoolean(PREF_FLOATING_UI, !isFloatingUi());
+                    drawerArray.notifyDataSetChanged();
+                })
+                .show();
+    }
+
+    // ---------------------------------------------------------------- header mode
+
+    public static boolean isFloatingUi() {
+        return PrefManager.getBoolean(manager, PREF_FLOATING_UI, true);
+    }
+
+    private static int dp(Context context, float value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * Both headers are ordinary views inside main.xml, and the decor action bar stays hidden the
+     * whole time. That is why flipping the mode is instant: nothing has to be re-created, no decor
+     * rebuild, and no leftover strip between the status bar and the title bar.
+     */
+    private void setupHeaderMode() {
+        ActionBar actionBar = getSupportActionBar();
+        if (actionBar != null)
+            actionBar.hide();
+
+        View btMenu = findViewById(R.id.btFloatMenu);
+        if (btMenu != null)
+            btMenu.setOnClickListener(v -> openDrawer());
+
+        View btBarMenu = findViewById(R.id.btBarMenu);
+        if (btBarMenu != null)
+            btBarMenu.setOnClickListener(v -> openDrawer());
+
+        View btMore = findViewById(R.id.btFloatMore);
+        if (btMore != null)
+            btMore.setOnClickListener(this::showFloatingMenu);
+
+        View btBarMore = findViewById(R.id.btBarMore);
+        if (btBarMore != null)
+            btBarMore.setOnClickListener(this::showFloatingMenu);
+
+        View btSearch = findViewById(R.id.btFloatSearch);
+        if (btSearch != null)
+            btSearch.setOnClickListener(v -> toggleInlineSearch());
+
+        View btBarSearch = findViewById(R.id.btBarSearch);
+        if (btBarSearch != null)
+            btBarSearch.setOnClickListener(v -> toggleInlineSearch());
+
+        final View drawer = findViewById(R.id.drawer_list);
+        if (drawer != null)
+            ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), bars.top, v.getPaddingRight(), bars.bottom);
+                return insets;
+            });
+
+        // the whole window is drawn edge to edge in both modes; each header insets itself
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        // the status bar belongs to this screen: make it clear so the list fade runs into it.
+        // Other activities keep the theme's colourPrimary status bar.
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29)
+            getWindow().setStatusBarContrastEnforced(false);
+
+        captureInsets();
+        applyHeaderMode();
+    }
+
+    private void openDrawer() {
+        if (drawerLayout != null)
+            drawerLayout.openDrawer(GravityCompat.START);
+    }
+
+    private void applyHeaderMode() {
+        final boolean floating = isFloatingUi();
+
+        View pills = findViewById(R.id.llPills);
+        if (pills != null)
+            pills.setVisibility(floating ? View.VISIBLE : View.GONE);
+
+        View bar = findViewById(R.id.llBar);
+        if (bar != null)
+            bar.setVisibility(floating ? View.GONE : View.VISIBLE);
+
+        applyHeaderInsets();
+        applyContentPadding();
+
+        View content = findViewById(R.id.content_frame);
+        if (content != null)
+            ViewCompat.requestApplyInsets(content);
+
+        View container = findViewById(R.id.main_container);
+        if (container != null)
+            ViewCompat.requestApplyInsets(container);
+
+        invalidateOptionsMenu();
+    }
+
+    /** status bar height in px, captured from the insets so a mode switch can re-apply it at once */
+    private int statusInset = 0;
+
+    /**
+     * Both headers grow by the status bar height, so what they paint also covers the status bar:
+     * in the classical UI the bar's grey-purple runs up into it, in the new UI the pills stay
+     * below it and the list fade shows through behind it.
+     */
+    private void applyHeaderInsets() {
+        final int padH = dp(this, 8);
+        final int height = statusInset + dp(this, 52);
+
+        View pills = findViewById(R.id.llPills);
+        if (pills != null) {
+            ViewGroup.LayoutParams lp = pills.getLayoutParams();
+            lp.height = height;
+            pills.setLayoutParams(lp);
+            pills.setPadding(padH, statusInset, padH, 0);
+        }
+
+        View bar = findViewById(R.id.llBar);
+        if (bar != null) {
+            ViewGroup.LayoutParams lp = bar.getLayoutParams();
+            lp.height = height;
+            bar.setLayoutParams(lp);
+            bar.setPadding(dp(this, 4), statusInset, dp(this, 4), 0);
+        }
+
+        // classical: light icons over the grey-purple bar. new UI: dark icons over the light fade,
+        // light icons when the app runs in the dark theme.
+        boolean dark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null)
+            controller.setAppearanceLightStatusBars(isFloatingUi() && !dark);
+    }
+
+    /**
+     * New UI: the list runs to the very top of the screen and scrolls underneath the pills, so the
+     * fade starts inside the status bar. Classical: the list starts below the opaque bar.
+     */
+    private void applyContentPadding() {
+        View content = findViewById(R.id.content_frame);
+        if (content != null)
+            content.setPadding(0, isFloatingUi() ? 0 : statusInset + dp(this, 52), 0, 0);
+    }
+
+    private void captureInsets() {
+        View container = findViewById(R.id.main_container);
+        if (container == null)
+            return;
+
+        ViewCompat.setOnApplyWindowInsetsListener(container, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            statusInset = bars.top;
+
+            View overlay = findViewById(R.id.llTopOverlay);
+            if (overlay != null)
+                overlay.setPadding(bars.left, 0, bars.right, 0);
+
+            applyHeaderInsets();
+            applyContentPadding();
+            // not consumed: the lists still need the real bar insets
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(container);
+    }
+
+    /**
+     * The floating header has no action bar, so the actions live in a popup. PopupMenu cannot
+     * show nested submenus, so the "show" filter is flattened into a single checkable group.
+     */
+    private void showFloatingMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        Menu m = popup.getMenu();
+
+        m.add(Menu.NONE, R.id.menu_show_user, 0, R.string.menu_show_user).setCheckable(true);
+        m.add(Menu.NONE, R.id.menu_show_icon, 1, R.string.menu_show_icon).setCheckable(true);
+        m.add(Menu.NONE, R.id.menu_show_all, 2, R.string.menu_show_all).setCheckable(true);
+        m.add(Menu.NONE, R.id.menu_show_hook, 3, R.string.menu_show_hook).setCheckable(true);
+        m.add(Menu.NONE, R.id.menu_show_system, 4, R.string.menu_show_system).setCheckable(true);
+        m.add(Menu.NONE, R.id.menu_search, 5, R.string.menu_search);
+        m.add(Menu.NONE, R.id.menu_help, 6, R.string.menu_help);
+
+        syncShowChecks(m);
+        popup.setOnMenuItemClickListener(item -> {
+            boolean handled = onOptionsItemSelected(item);
+            syncShowChecks(m);
+            return handled;
+        });
+        popup.show();
+    }
+
+    private void syncShowChecks(Menu menu) {
+        AdapterApp.enumShow show = (fragmentMain == null ? AdapterApp.enumShow.none : fragmentMain.getShow());
+        int current;
+        switch (show) {
+            case user:   current = R.id.menu_show_user;   break;
+            case icon:   current = R.id.menu_show_icon;   break;
+            case all:    current = R.id.menu_show_all;    break;
+            case hook:   current = R.id.menu_show_hook;   break;
+            case system: current = R.id.menu_show_system; break;
+            default:     current = 0;                     break;
+        }
+
+        int[] ids = {R.id.menu_show_user, R.id.menu_show_icon, R.id.menu_show_all,
+                R.id.menu_show_hook, R.id.menu_show_system};
+        for (int id : ids) {
+            MenuItem item = menu.findItem(id);
+            if (item != null)
+                item.setChecked(id == current);
+        }
+    }
+
+    /**
+     * Search without a dialog: the app name in the header becomes the input field, typing filters
+     * the list live, and tapping the magnifier again puts the name back.
+     */
+    private boolean searching = false;
+
+    private void toggleInlineSearch() {
+        searching = !searching;
+
+        View icon = findViewById(R.id.ivFloatIcon);
+        View title = findViewById(R.id.tvFloatTitle);
+        final EditText floatField = findViewById(R.id.etFloatTitle);
+        View barIcon = findViewById(R.id.ivBarIcon);
+        View barTitle = findViewById(R.id.tvBarTitle);
+        final EditText barField = findViewById(R.id.etBarTitle);
+
+        int hide = searching ? View.GONE : View.VISIBLE;
+        int show = searching ? View.VISIBLE : View.GONE;
+        if (icon != null) icon.setVisibility(hide);
+        if (title != null) title.setVisibility(hide);
+        if (barIcon != null) barIcon.setVisibility(hide);
+        if (barTitle != null) barTitle.setVisibility(hide);
+        if (floatField != null) floatField.setVisibility(show);
+        if (barField != null) barField.setVisibility(show);
+
+        final EditText field = isFloatingUi() ? floatField : barField;
+        if (field == null)
+            return;
+
+        if (!searching) {
+            hideKeyboard(field);
+            field.setText("");
+            if (fragmentMain != null)
+                fragmentMain.filter("");
+            return;
+        }
+
+        field.setText("");
+        field.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                toggleInlineSearch();
+                return true;
+            }
+            return false;
+        });
+
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+                if (fragmentMain != null)
+                    fragmentMain.filter(editable == null ? "" : editable.toString());
+            }
+        });
+
+        field.requestFocus();
+        field.postDelayed(() -> {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null)
+                imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+        }, 80);
+    }
+
+    private void hideKeyboard(View field) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null)
+            imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (drawerToggle != null && drawerToggle.onOptionsItemSelected(item))
             return true;
@@ -708,6 +1055,9 @@ public class ActivityMain extends ActivityBase {
 
                 fragmentMain.setShow(set);
                 return true;
+            case R.id.menu_search:
+                toggleInlineSearch();
+                return true;
             case R.id.menu_help:
                 menuHelp();
                 return true;
@@ -762,7 +1112,7 @@ public class ActivityMain extends ActivityBase {
             //int year = Calendar.getInstance().get(Calendar.YEAR);
             tvLicence.setText(Html.fromHtml(getString(R.string.whats_new)));
 
-            firstRunDialog = new AlertDialog.Builder(this)
+            firstRunDialog = XDialog.builder(this)
                     .setView(view)
                     .setCancelable(false)
                     .setPositiveButton(R.string.option_thanks, new DialogInterface.OnClickListener() {
@@ -808,7 +1158,7 @@ public class ActivityMain extends ActivityBase {
             int year = Calendar.getInstance().get(Calendar.YEAR);
             tvLicence.setText(Html.fromHtml(getString(R.string.title_license, year)));
 
-            firstRunDialog = new AlertDialog.Builder(this)
+            firstRunDialog = XDialog.builder(this)
                     .setView(view)
                     .setCancelable(false)
                     .setPositiveButton(R.string.title_accept, new DialogInterface.OnClickListener() {

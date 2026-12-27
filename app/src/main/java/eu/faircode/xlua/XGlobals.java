@@ -95,10 +95,10 @@ public class XGlobals {
         }
     }*/
 
-    public static void loadHooks(Context context, XDatabase xLua_db) throws Throwable {
+    public static void loadHooks(Context context, XDatabaseOld xLua_db) throws Throwable {
         DatabasePathUtil.log("<loadHooks> loading hooks, null cache", false);
 
-        XDatabase.isReady(xLua_db);
+        XDatabaseOld.isReady(xLua_db);
         Log.d(TAG, "DATABASE INFO: " + xLua_db.getPath() + " name=" + xLua_db.getName() + " isopen=" + xLua_db.isOpen(true));
 
 
@@ -110,8 +110,8 @@ public class XGlobals {
         ApplicationInfo ai = pm.getApplicationInfo(BuildConfig.APPLICATION_ID, 0);
         for (XLuaHook builtin : XLuaHook.readHooks(context, ai.publicSourceDir)) {
             builtin.resolveClassName(context);
-            builtIn.put(builtin.getId(), builtin);
-            hooks.put(builtin.getId(), builtin);
+            builtIn.put(builtin.getObjectId(), builtin);
+            hooks.put(builtin.getObjectId(), builtin);
         }
 
         DatabasePathUtil.log("loaded hook size=" + hooks.size(), false);
@@ -128,7 +128,7 @@ public class XGlobals {
                 hook.fromJSONObject(new JSONObject(definition));
                 hook.resolveClassName(context);
                 //Log.i(TAG, " loading hook=" + hook.getId());
-                hooks.put(hook.getId(), hook);
+                hooks.put(hook.getObjectId(), hook);
             }
         }catch (Exception e) {
             DatabasePathUtil.log("Failed to init hooks, e=" + e + "\n" + Log.getStackTraceString(e), true);
@@ -140,13 +140,13 @@ public class XGlobals {
         DatabasePathUtil.log("Loaded hook definitions hooks=" + hooks.size() + " builtIns=" + builtIn.size(), false);
     }
 
-    public static Map<String, XLuaHook> getAllHooks(Context context, XDatabase db) {
+    public static Map<String, XLuaHook> getAllHooks(Context context, XDatabaseOld db) {
         synchronized (hookLock) {
             return new HashMap<>(hooks.size());
         }
     }
 
-    public static Collection<XLuaHook> getHooks(Context context, XDatabase db, boolean all) {
+    public static Collection<XLuaHook> getHooks(Context context, XDatabaseOld db, boolean all) {
         Log.i(TAG, "Getting Hooks all=" + all + " internal size list =" + hooks.size());
         List<String> collection = XLuaHookProvider.getCollections(context, db, XUtil.getUserId(Binder.getCallingUid()));
         Log.i(TAG, "collection size=" + collection.size());
@@ -160,7 +160,7 @@ public class XGlobals {
         Collections.sort(hv, new Comparator<XLuaHook>() {
             @Override
             public int compare(XLuaHook h1, XLuaHook h2) {
-                return h1.getId().compareTo(h2.getId());
+                return h1.getObjectId().compareTo(h2.getObjectId());
             }
         });
 
@@ -169,7 +169,7 @@ public class XGlobals {
         return hv;
     }
 
-    public static List<String> getGroups(Context context, XDatabase db) {
+    public static List<String> getGroups(Context context, XDatabaseOld db) {
         List<String> groups = new ArrayList<>();
         List<String> collections = XLuaHookProvider.getCollections(context, db, XUtil.getUserId(Binder.getCallingUid()));
 
@@ -230,7 +230,7 @@ public class XGlobals {
         synchronized (hookLock) {
             for (XLuaHook hook : hooks.values())
                 if (hook.isAvailable(pkg, collections))
-                    hook_ids.add(hook.getId());
+                    hook_ids.add(hook.getObjectId());
         }
 
         return hook_ids;

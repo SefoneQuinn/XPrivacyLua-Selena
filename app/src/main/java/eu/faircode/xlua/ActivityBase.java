@@ -35,6 +35,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.Locale;
 
+import eu.faircode.xlua.x.xlua.settings.data.SettingsApiUtils;
 import eu.faircode.xlua.api.XResult;
 import eu.faircode.xlua.api.xlua.XLuaCall;
 import eu.faircode.xlua.utilities.PrefUtil;
@@ -82,7 +83,7 @@ public class ActivityBase extends AppCompatActivity {
             Log.d(TAG, "OnCreate Theme=" + theme);
 
         isForceEnglish = getIsForceEnglish();
-        setTheme("dark".equals(theme) ? R.style.AppThemeDark : R.style.AppThemeLight);
+        setTheme(SettingsApiUtils.THEME_DARK.equalsIgnoreCase(theme) ? R.style.AppThemeDark : R.style.AppThemeLight);
         if(isForceEnglish) {
             try {
                 String languageToLoad  = "en"; // your language
