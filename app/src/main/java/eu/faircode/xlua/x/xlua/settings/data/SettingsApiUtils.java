@@ -13,11 +13,21 @@ public class SettingsApiUtils {
     public static final String THEME_DARK = "dark";
     public static final String THEME_LIGHT = "light";
 
+    /**
+     * Canonical theme name. Whatever gets stored ("Light", " WHITE ", a stale label) resolves to
+     * "light" or "dark" here, because the screens only ever compare against the exact lowercase
+     * constant - a mismatched spelling used to fall through to the dark theme, which is what made
+     * white mode render black.
+     */
     public static String ensureIsTheme(String theme) {
-        if(!THEME_DARK.equalsIgnoreCase(theme) && !THEME_LIGHT.equalsIgnoreCase(theme))
-            return THEME_DARK;
-
-        return theme;
+        if (theme != null) {
+            String value = theme.trim().toLowerCase(java.util.Locale.ROOT);
+            if (THEME_LIGHT.equals(value) || "white".equals(value) || "0".equals(value))
+                return THEME_LIGHT;
+            if (THEME_DARK.equals(value) || "black".equals(value) || "night".equals(value) || "1".equals(value))
+                return THEME_DARK;
+        }
+        return THEME_DARK;
     }
 
     public static A_CODE resultToCode(boolean result) {
