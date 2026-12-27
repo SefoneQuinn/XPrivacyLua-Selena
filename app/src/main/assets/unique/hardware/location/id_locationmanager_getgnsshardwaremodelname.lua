@@ -4,7 +4,11 @@ function after(hook, param)
         return false
     end
 
-    local fake = param:getSetting("hardware.gps.model.name", param:randomString(20, 60))
+    local fake = param:getSetting("hardware.gps.model.name", "gpsOneXTRA")
+    if fake == nil then
+        fake = "gpsOneXTRA"
+    end
+
     param:setResult(fake)
     return true, res, fake
 end
