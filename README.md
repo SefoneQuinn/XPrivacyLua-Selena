@@ -2,7 +2,7 @@
 #THIS PROJECT IS FORKED BY SELENA, THUS MENTIONS OF THE PREVIOUS MAINTAINER MAY STILL LINGER 
 
 # XPL-EX-Selena
-Hooking + Privacy Framework For Android 6.0 +<br>
+Privacy Provider Framework For Android 6.0 and above. <br>
 
 <img width="540" height="98" alt="1000644485" src="https://github.com/user-attachments/assets/491680ba-f059-471c-a6bc-3848bb84a7f2" />
 
