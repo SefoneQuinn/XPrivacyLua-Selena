@@ -1,5 +1,9 @@
 XPrivacyLua
 ===========
+@Selena Maintainer Note :- <br>
+Notes/Answers marked with the '@Selena' are stated by me, however I have kept the previous maintainers notes as well incase the issue is resolved via those FAQ queries as not all questions are redundant,
+
+Notes/Answers marked with the '@Legacy' are stated by the previous maintainer and/or the Original Maintainer.
 
 Frequently Asked Questions
 --------------------------
@@ -7,28 +11,28 @@ Frequently Asked Questions
 <a name="faq1"></a>
 **(1) How can I clear all data?**
 
-Primary users can clear all data of all users by uninstalling XPrivacyLua *while it is running*.
-Secondary users can clear their own data by uninstalling XPrivacyLua *while it is running*.
+[@Legacy:- [_Primary users can clear all data of all users by uninstalling XPrivacyLua *while it is running*.
+Secondary users can clear their own data by uninstalling XPrivacyLua *while it is running*.]] 
 
-All data is stored in the system folder */data/system/xlua* and can therefore not be backed up by regular backup apps.
-You can use the pro companion app to backup and restore all restrictions and settings.
+[@Legacy:- [_All data is stored in the system folder */data/system/xlua* and can therefore not be backed up by regular backup apps.
+You can use the pro companion app to backup and restore all restrictions and settings._]] 
 
 <a name="faq2"></a>
 **(2) Can I run XPrivacy and XPrivacyLua side by side?**
 
-Since XPrivacyLua is [in many aspects better](#user-content-faq7) than XPrivacy, running XPrivacy and XPrivacyLua side by side isn't supported.
+[@Legacy:- [_Since XPrivacyLua is [in many aspects better](#user-content-faq7) than XPrivacy, running XPrivacy and XPrivacyLua side by side isn't supported._]] 
 
 <a name="faq3"></a>
 **(3) How can I fix 'Module not running or updated'?**
 
-This message means either that:
+[@Legacy:-[_This message means either that:_ 
 
-* The Xposed framework is not running: check if Xposed is enabled and running in the Xposed installer app.
-* The XPrivacyLua module is not running: check if XPrivacyLua is enabled in the Xposed installer app and make sure you restarted your device (hard reboot) after installing/updating XPrivacyLua.
-* There is a problem with the XPrivacyLua service: check the Xposed log in the Xposed installer app for XPrivacyLua problems.
+_*The Xposed framework is not running: check if Xposed is enabled and running in the Xposed installer app.
+_* The XPrivacyLua module is not running: check if XPrivacyLua is enabled in the Xposed installer app and make sure you restarted your device (hard reboot) after installing/updating XPrivacyLua._
+_* There is a problem with the XPrivacyLua service: check the Xposed log in the Xposed installer app for XPrivacyLua problems._
 
-Rebooting too soon after updating an Xposed module (before the Xposed installer shows the update notification) is known to cause problems.
-Disable and enable the module in the Xposed installer and hard reboot again to fix this problem.
+_Rebooting too soon after updating an Xposed module (before the Xposed installer shows the update notification) is known to cause problems.
+Disable and enable the module in the Xposed installer and hard reboot again to fix this problem._]] 
 
 <a name="faq4"></a>
 **(4) Can you add ...?**
@@ -156,14 +160,16 @@ even though the user interface and new features will not be available until afte
 <a name="faq15"></a>
 **(15) Can I get a refund?**
 
-If a purchased pro feature doesn't work properly
+**@Selena**:- Refunds are not supported by me, as I don't accepted any Type of Donations, Subscription, Fee, or any form of Payment.
+
+[**ObbedCode and/or Legacy Maintainer Note** [_If a purchased pro feature doesn't work properly
 and this isn't caused by a problem in the free features
 and I cannot fix the problem in a timely manner, you can get a refund.
 In all other cases there is no refund possible.
 In no circumstances there is a refund possible for any problem related to the free features, which include all restrictions,
 since there wasn't paid anything for them and because they can be evaluated without any limitation.
 I take my responsibility as seller to deliver what has been promised
-and I expect that you take responsibility for informing yourself of what you are buying.
+and I expect that you take responsibility for informing yourself of what you are buying._]] 
 
 <a name="faq16"></a>
 **(16) Can apps with root access be restricted?**
