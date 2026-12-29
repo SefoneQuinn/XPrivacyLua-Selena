@@ -9,7 +9,7 @@ Frequently Asked Questions
 --------------------------
 
 <a name="faq1"></a>
-**@Legacy (1) How can I clear all data?**
+**(1) How can I clear all data?**
 
 **@Legacy**:- Primary users can clear all data of all users by uninstalling XPrivacyLua *while it is running*.
 Secondary users can clear their own data by uninstalling XPrivacyLua *while it is running*.
@@ -18,12 +18,12 @@ Secondary users can clear their own data by uninstalling XPrivacyLua *while it i
 You can use the pro companion app to backup and restore all restrictions and settings.
 
 <a name="faq2"></a>
-**@Legacy (2) Can I run XPrivacy and XPrivacyLua side by side?**
+**(2) Can I run XPrivacy and XPrivacyLua side by side?**
 
 **@Legacy**:- Since XPrivacyLua is [in many aspects better](#user-content-faq7) than XPrivacy, running XPrivacy and XPrivacyLua side by side isn't supported.
 
 <a name="faq3"></a>
-**@Legacy (3) How can I fix 'Module not running or updated'?**
+**(3) How can I fix 'Module not running or updated'?**
 
 **@Legacy**:- This message means either that:
 
@@ -35,7 +35,7 @@ _Rebooting too soon after updating an Xposed module (before the Xposed installer
 Disable and enable the module in the Xposed installer and hard reboot again to fix this problem._
 
 <a name="faq4"></a>
-**@Legacy (4) Can you add ...?**
+**(4) Can you add ...?**
 
 **@Legacy**:-
 * *Network and storage restrictions*: access to the internet and to the device storage can only be prevented by revoking Linux permission from an app, which will often result in the app crashing. Therefore this will not be added.
@@ -72,7 +72,7 @@ You can ask for new restrictions, but you'll need to explain how it would improv
 See also [question 7](#user-content-faq7).
 
 <a name="faq5"></a>
-**@Legacy (5) How can I fix 'There is a Problem Parsing the Package'?**
+**(5) How can I fix 'There is a Problem Parsing the Package'?**
 
 **@Legacy**:-
 This error could mean that the downloaded file is corrupt, which could for example be caused by a connection problem or by a virus scanner.
@@ -81,7 +81,7 @@ It could also mean that you are trying to install XPrivacyLua on an unsupported 
 See [here](https://github.com/M66B/XPrivacyLua/blob/master/README.md#compatibility) for which Android versions are supported.
 
 <a name="faq6"></a>
-**@Legacy (6) Why is a check box shown grey?**
+**(6) Why is a check box shown grey?**
 
 **@Legacy**:-
 An app level check box is shown grey when one of the restriction level check boxes is not ticked.
@@ -93,7 +93,7 @@ This can happen when a new version adds new hooks. These new hooks are not enabl
 You can enable the new hooks by toggling the check box once (turning it off and on once).
 
 <a name="faq7"></a>
-**@Legacy (7) How does XPrivacyLua compare to XPrivacy?**
+**(7) How does XPrivacyLua compare to XPrivacy?**
 
 **@Legacy**:-
 * XPrivacy supports Android 4.0.3 KitKat to Android 5.1.1 Lollipop and XPrivacyLua supports Android version 6.0 Marshmallow and later, see [here](https://github.com/M66B/XPrivacyLua/blob/master/README.md#compatibility) about compatibility
@@ -108,13 +108,13 @@ In general XPrivacyLua and XPrivacy are comparable in protecting your privacy.
 For a detailed comparison with XPrivacy see [here](https://github.com/M66B/XPrivacyLua/blob/master/XPRIVACY.md).
 
 <a name="faq8"></a>
-**@Legacy (8) How can I define custom restrictions?**
+**(8) How can I define custom restrictions?**
 
 **@Legacy**:-
 Yes, see [here](https://github.com/M66B/XPrivacyLua/blob/master/DEFINE.md) for the documentation on defining hooks.
 
 <a name="faq9"></a>
-**@Legacy (9) Why can an app still access my accounts?**
+**(9) Why can an app still access my accounts?**
 
 **@Legacy**:-
 If you see an app accessing the list of accounts while the accounts restriction is being applied,
@@ -122,7 +122,7 @@ it is likely the Android account selector dialog you are seeing.
 The app will see only the account you actually select.
 
 <a name="faq10"></a>
-**@Legacy (10) Can applying a restriction let an app crash?**
+**(10) Can applying a restriction let an app crash?**
 
 **@Legacy**:-
 XPrivacyLua is designed to let apps not crash.
@@ -132,7 +132,7 @@ For example XPrivacyLua can return no data to an app while the app is not expect
 If you suspect that a restriction is causing a crash because there is a bug in the restriction, please provide a logcat and I will check the restriction.
 
 <a name="faq11"></a>
-**@Legacy (11) How can I filter on ...?**
+**(11) How can I filter on ...?**
 
 **@Legacy**:-
 You can filter on restricted apps, on not restricted apps, on system apps and on user apps by typing special characters into the search field:
@@ -146,7 +146,7 @@ The special search characters should be the first characters in the search field
 and can be followed by additional characters to refine the search result.
 
 <a name="faq12"></a>
-**@Legacy (12) Can I get a discount / use an XPrivacy pro license to get the XPrivacyLua pro features?**
+**(12) Can I get a discount / use an XPrivacy pro license to get the XPrivacyLua pro features?**
 
 **@Legacy**:-
 XPrivacyLua was written from the ground up to support recent Android versions, which was really a lot of work.
@@ -155,21 +155,21 @@ However, the XPrivacyLua pro features, mostly convencience and advanced features
 need to be purchased and it is not possible to 'pay' with an XPrivacy pro license and there will be no discounts either.
 
 <a name="faq13"></a>
-**@Legacy (13) Will XPrivacyLua slow down my apps?**
+**(13) Will XPrivacyLua slow down my apps?**
 
 **@Legacy**:-
 Depending on the number of applied restrictions, you might notice a slight delay when starting apps,
 but you will generally not notice delays when using apps.
 
 <a name="faq14"></a>
-**@Legacy (14) Will XPrivacyLua keep running after updating?**
+**(14) Will XPrivacyLua keep running after updating?**
 
 **@Legacy**:-
 Yes, if XPrivacyLua was running before the update, it will keep running after the update,
 even though the user interface and new features will not be available until after a reboot.
 
 <a name="faq15"></a>
-**@Legacy (15) Can I get a refund?**
+**(15) Can I get a refund?**
 
 **@Selena**:- Refunds are not supported by me, as I don't accepted any Type of Donations, Subscription, Fee, or any form of Payment.
 
@@ -183,7 +183,7 @@ I take my responsibility as seller to deliver what has been promised
 and I expect that you take responsibility for informing yourself of what you are buying.
 
 <a name="faq16"></a>
-**@Legacy (16) Can apps with root access be restricted?**
+**(16) Can apps with root access be restricted?**
 
 **@Legacy**:-
 Apps with root permissions can do whatever they like, so they can circumvent any restriction.
@@ -191,13 +191,13 @@ So, be careful which apps you grant root permissions.
 There is no support on restricting apps with root access.
 
 <a name="faq17"></a>
-**@Legacy (17) Can I import my XPrivacy settings?**
+**(17) Can I import my XPrivacy settings?**
 
 **@Legacy**:-
 XPrivacy and XPrivacyLua work differently, so this is not possible.
 
 <a name="faq18"></a>
-**@Legacy (18) How do I selectively block/allow contacts?**
+**(18) How do I selectively block/allow contacts?**
 
 **@Legacy**:-
 This is a pro feature, which needs to be purchased.
@@ -218,7 +218,7 @@ Mostly the 'star' is in the upper right corner in the contact data.
 Due to limitations of the Android contacts provider it is not possible to block/allow contacts by contacts group in a reliable way.
 
 <a name="faq19"></a>
-**@Legacy (19) Why is import/export disabled (dimmed) ?**
+**(19) Why is import/export disabled (dimmed) ?**
 
 **@Legacy**:-
 Assuming you purchased the pro features
@@ -227,7 +227,7 @@ This is an important Android component to select files and folders.
 If you removed it yourself, you'll need to restore it, else you'll have to ask your ROM developer to add it.
 
 <a name="faq20"></a>
-**@Legacy (20) Why can some incoming SMSes not be restricted?**
+**(20) Why can some incoming SMSes not be restricted?**
 
 **@Legacy**:-
 Likely because the app is using [this API](https://developers.google.com/identity/sms-retriever/request).
