@@ -32,11 +32,21 @@ public class MockFileUtil {
 
     public static FileDescriptor generateFakeFileDescriptor(MockCpu map) {
         if(BuildConfig.DEBUG) Log.i(TAG, "MOCK FileDescriptor For: " + map);
+        // No mock selected (the setting is empty until one is picked in the UI) is not an error and it
+        // is not something to fabricate: returning null makes the hook step aside and the app reads its
+        // real file. Dereferencing here used to throw inside the hook, which is how /proc/cpuinfo reads
+        // ended up reporting an exception instead of a restriction.
+        if(map == null)
+            return null;
+
         return FileUtil.generateFakeFileDescriptor(map.getContents());
     }
 
     public static File generateFakeFile(MockCpu map) {
         if(BuildConfig.DEBUG) Log.i(TAG, "MOCK File For: " + map);
+        if(map == null)
+            return null;
+
         return FileUtil.generateTempFakeFile(map.getContents());
     }
 }

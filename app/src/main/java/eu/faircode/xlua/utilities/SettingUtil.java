@@ -45,9 +45,9 @@ public class SettingUtil {
                 String m66bExtension = "(M66Bs) Built in Value for XPrivacyLua-Pro";
                 String name = extended.getName();
                 if(name.equalsIgnoreCase("theme"))
-                    desc = "Theme Control Setting to Control XPL-EX Theme (pls leave) (Dark, Light)";
+                    desc = "Theme Control Setting to Control Selena Theme (pls leave) (Dark, Light)";
                 else if(name.equalsIgnoreCase("collection"))
-                    desc = "XPL-EX Collections, separating each Collection with a Comma. Collections specifically enabled within the PRO or Main App (if supported)";
+                    desc = "Selena Collections, separating each Collection with a Comma. Collections specifically enabled within the PRO or Main App (if supported)";
                 else if(name.equalsIgnoreCase("restrict_new_apps"))
                     desc = "Restrict new Apps when installed (only if LSPosed also did the same :P )";
                 else if(name.equalsIgnoreCase("notify_new_apps"))
