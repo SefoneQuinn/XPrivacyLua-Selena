@@ -28,10 +28,15 @@ import android.util.LruCache;
 public final class AppIconCache {
     private static final String TAG = "XLua.AppIconCache";
 
-    /** ~192 icons is plenty for a phone-sized list and stays inside a few MB. */
-    private static final int MAX_ENTRIES = 192;
+    /**
+     * LruCache counts in {@link #sizeOf} units, and sizeOf() here returns KILOBYTES - so this budget
+     * is 12 MB, not "12 entries". It used to be 192, which at ~64 KB per icon held barely three
+     * icons: every rebind was a miss, the placeholder was painted again and the icon visibly
+     * flickered between the system default and the real one.
+     */
+    private static final int MAX_SIZE_KB = 12 * 1024;
 
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_ENTRIES) {
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_SIZE_KB) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return Math.max(1, value.getByteCount() / 1024);
