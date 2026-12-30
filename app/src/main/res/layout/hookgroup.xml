@@ -1,103 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<!--
+    One hook group, built the way DpmActivity.newGroup() builds a policy bar:
+
+      section         what it is
+      group           vertical, 24dp below the previous one
+      header          rounded card, 16/12/14/12, clickable, ripple foreground
+      icon            22dp, at the very start, tinted per theme by GroupIcons
+      title           14sp bold, weight 1
+      chevron         a TEXT chevron, ▾ open / ▸ closed, 28dp, centred
+      content         OWN card, 8dp below the header, GONE until the bar is tapped
+      section         what it is
+
+    The hooks live in the content card only. Nothing of a group is on screen while it is closed,
+    which is the whole point: closed bars, one tap to look inside.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/itemViewGroupHooks"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="24dp"
+    android:orientation="vertical">
 
-
-    <androidx.cardview.widget.CardView
-        android:id="@+id/cvHookGroups"
+    <!-- header: rounded card, whole bar is the tap target -->
+    <LinearLayout
+        android:id="@+id/clGroupHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:cardCornerRadius="5dp"
-        app:cardElevation="3dp"
-        app:contentPadding="5dp"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="5dp"
-        android:layout_marginTop="5dp"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent">
+        android:background="@null"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/clHookGroups"
+        <ImageView
+            android:id="@+id/ivGroupIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/tvHookGroupName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Hardware"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvHookGroupsHooksCountSelected"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="6dp"
+            android:paddingEnd="1dp"
+            android:text="0"
+            android:textColor="@color/colorAccent"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvHookGroupsHooksCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingEnd="8dp"
+            android:text="[0]"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="13sp" />
+
+        <!--
+            Hook and Runtime Selection for this group, at the end of the bar where the chevron used
+            to be. The bar itself is the fold control, so the chevron was only clutter.
+        -->
+        <eu.faircode.xlua.x.ui.widgets.XRadioView
+            android:id="@+id/cbHookGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/runtime_all_hooks"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+
+        <eu.faircode.xlua.x.ui.widgets.XRadioView
+            android:id="@+id/cbNotifyGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/runtime_all_notify"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+
+
+    </LinearLayout>
+
+    <!-- content: its own card, GONE until the bar is tapped -->
+    <LinearLayout
+        android:id="@+id/clGroupContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@null"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvHookGroup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="15dp">
+            android:nestedScrollingEnabled="false" />
 
-            <TextView
-                android:id="@+id/tvHookGroupsHooksCountSelected"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
-                android:text="0"
-                android:textColor="@color/colorAccent"
-                app:layout_constraintBottom_toBottomOf="@+id/tvHookGroupsHooksCount"
-                app:layout_constraintEnd_toStartOf="@+id/tvHookGroupsHooksCount"
-                app:layout_constraintTop_toTopOf="@+id/tvHookGroupsHooksCount"
-                app:layout_constraintVertical_bias="1.0" />
+    </LinearLayout>
 
-            <ImageView
-                android:id="@+id/ivExpanderGroup"
-                android:layout_width="30dp"
-                android:layout_height="?android:attr/listPreferredItemHeightSmall"
-                android:alpha="0.5"
-                android:clickable="false"
-                android:focusable="false"
-                android:src="?attr/expander"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <androidx.appcompat.widget.AppCompatCheckBox
-                android:id="@+id/cbHookGroup"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@android:style/TextAppearance.Medium"
-                app:layout_constraintBottom_toBottomOf="@+id/tvHookGroupsHooksCount"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="@+id/tvHookGroupsHooksCount" />
-
-            <TextView
-                android:id="@+id/tvHookGroupName"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:clickable="false"
-                android:ellipsize="end"
-                android:focusable="false"
-                android:lines="1"
-                android:text="Some_Cool_Group"
-                android:textAppearance="@android:style/TextAppearance.Medium"
-                app:layout_constraintBottom_toBottomOf="@+id/ivExpanderGroup"
-                app:layout_constraintEnd_toStartOf="@+id/tvHookGroupsHooksCountSelected"
-                app:layout_constraintStart_toEndOf="@+id/ivExpanderGroup"
-                app:layout_constraintTop_toTopOf="@+id/ivExpanderGroup" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvHookGroup"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_marginTop="25dp"
-                android:layout_marginEnd="10dp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintHorizontal_bias="0.0"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/tvHookGroupName" />
-
-            <TextView
-                android:id="@+id/tvHookGroupsHooksCount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:text="[0]"
-                app:layout_constraintBottom_toBottomOf="@+id/tvHookGroupName"
-                app:layout_constraintEnd_toStartOf="@+id/cbHookGroup"
-                app:layout_constraintTop_toTopOf="@+id/tvHookGroupName" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-    </androidx.cardview.widget.CardView>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

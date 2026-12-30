@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    One category strip - the header of the hook groups that share a category id ("Apps", "Device ID",
+    "Get", "Hardware", ...), drawn the way the mockup has it: a rounded pill, the family icon at the
+    very start, the name in bold next to it, and the two circles at the end.
+
+    This is what the list shows when it opens: a strip per category and nothing else. Tapping the
+    strip is what lets its hook group rows through.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/itemViewGroupHeader"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="10dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="4dp"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/clGroupHeaderBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@null"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="9dp">
+
+        <ImageView
+            android:id="@+id/ivGroupHeaderIcon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="11dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/tvGroupHeaderName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Apps"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <!-- Runtime Selection on the LEFT, Hook on the RIGHT - the same sides the app card and
+             the hook rows use, so one dot means one thing at every level of the list. -->
+        <eu.faircode.xlua.x.ui.widgets.XRadioView
+            android:id="@+id/cbGroupHeaderRuntime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@string/runtime_all_notify"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+
+        <eu.faircode.xlua.x.ui.widgets.XRadioView
+            android:id="@+id/cbGroupHeaderHooks"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/runtime_all_hooks"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+    </LinearLayout>
+</LinearLayout>

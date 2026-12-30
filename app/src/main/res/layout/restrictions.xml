@@ -97,15 +97,25 @@
         app:layout_constraintEnd_toEndOf="@id/spGroup"
         app:layout_constraintTop_toTopOf="@id/spGroup" />
 
+    <!-- The rows carry no text under the circles, so the two columns are named in the pill itself:
+         Runtime (the circles) and Restrict (what the list already shows). This is the only label in
+         the pill: the separate "Restrict" TextView that used to sit here was pinned to the same corner
+         and drew on top of it, which read as Restrict over Restrict. -->
     <TextView
-        android:id="@+id/tvRestrict"
+        android:id="@+id/tvRuntimeLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="16dp"
+        android:alpha="0.8"
+        android:clickable="true"
+        android:focusable="false"
         android:gravity="center_vertical"
-        android:text="@string/title_restrict"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="6dp"
+        android:text="@string/runtime_header"
         android:textAppearance="@android:style/TextAppearance.Small"
-        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@id/spGroup"
         app:layout_constraintEnd_toEndOf="@id/spGroup"
         app:layout_constraintTop_toTopOf="@id/spGroup" />
