@@ -51,7 +51,9 @@ public class LogAdapter extends RecyclerView.Adapter<LogAdapter.LogViewHolder> {
         // Set log icon, type, and time
         //holder.ivLogIcon.setImageResource(log.getIconResId()); // Assuming a resource ID for icons
 
-        holder.tvLogType.setText(String.valueOf(log.type));
+        // The type column used to print the raw number, which was always 0. Now that a row can be an
+        // install, a use or a crash, it says which.
+        holder.tvLogType.setText(typeLabel(log.type));
         holder.tvLogTime.setText(log.time > 1 ? formatTime(log.time) : formatTime(System.currentTimeMillis()));
 
         // Set log category and message
@@ -70,6 +72,14 @@ public class LogAdapter extends RecyclerView.Adapter<LogAdapter.LogViewHolder> {
         //public static void attachIcon(Context context, int iconSize, ImageView imageView, String packageName, int icon)
         //UserClientAppContext()
 
+    }
+
+    private String typeLabel(long type) {
+        if (type == 2)
+            return context.getString(R.string.log_type_crash);
+        if (type == 1)
+            return context.getString(R.string.log_type_usage);
+        return context.getString(R.string.log_type_install);
     }
 
     private void resetViewHolder(LogViewHolder holder) {
