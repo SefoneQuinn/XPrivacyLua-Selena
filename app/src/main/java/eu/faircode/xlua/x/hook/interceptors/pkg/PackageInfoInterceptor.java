@@ -97,7 +97,8 @@ public class PackageInfoInterceptor {
             }
 
             if(!(obj instanceof PackageInfo)) {
-                Log.e(TAG, "Object is Null or Not Instance of PackageInfo, IsReturn=" + isReturn + " This Clazz=" + Str.toStringOrNull(ths) + " Res Clazz=" + Str.toStringOrNull(res) + " Stack=" + RuntimeUtils.getStackTraceSafeString(new Exception()));
+                if(DebugUtil.isDebug())
+                    Log.d(TAG, "Nothing to Intercept, Not a PackageInfo, IsReturn=" + isReturn + " This=" + Str.toStringOrNull(ths) + " Res=" + Str.toStringOrNull(res));
                 return false;
             }
 
