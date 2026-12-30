@@ -34,6 +34,16 @@ public class GetSettingExCommand extends CallCommandHandlerEx {
     public static final String SETTING_NOTIFY_NEW_APPS = "notify_new_apps";
 
     public static final String SETTING_VERBOSE_DEBUG = "verbose_debug_logs";
+
+    /** Notify on use: one notification per hooked function, so a crash can be traced to its hook. */
+    public static final String SETTING_NOTIFY_ON_USE = "notify_on_use";
+
+    /**
+     * Notify on crash: the Crash part of notify on use, on its own. A crash is the one outcome that
+     * means the hook itself is broken, so it has to be reportable without turning on a notification
+     * for every call an app makes.
+     */
+    public static final String SETTING_NOTIFY_ON_CRASH = "notify_on_crash";
     public static final String SETTING_SELECTED_CONFIG = "selected_config";
 
     public static final String SETTING_COLLECTION_DEFAULT = "PrivacyEx";
@@ -73,6 +83,12 @@ public class GetSettingExCommand extends CallCommandHandlerEx {
 
     public static boolean notifyOnNewApps(Context context) { return getBool(context, SETTING_NOTIFY_NEW_APPS, Process.myUid(), SettingPacket.GLOBAL_CATEGORY); }
     public static boolean notifyOnNewApps(Context context, int uid) { return getBool(context, SETTING_NOTIFY_NEW_APPS, uid, SettingPacket.GLOBAL_CATEGORY); }
+
+    public static boolean notifyOnUse(Context context) { return getBool(context, SETTING_NOTIFY_ON_USE, Process.myUid(), SettingPacket.GLOBAL_CATEGORY); }
+    public static boolean notifyOnUse(Context context, int uid) { return getBool(context, SETTING_NOTIFY_ON_USE, uid, SettingPacket.GLOBAL_CATEGORY); }
+
+    public static boolean notifyOnCrash(Context context) { return getBool(context, SETTING_NOTIFY_ON_CRASH, Process.myUid(), SettingPacket.GLOBAL_CATEGORY); }
+    public static boolean notifyOnCrash(Context context, int uid) { return getBool(context, SETTING_NOTIFY_ON_CRASH, uid, SettingPacket.GLOBAL_CATEGORY); }
 
     public static String getShow(Context context, int uid) { return getGlobalValue(context, SETTING_SHOW, uid); }
 

@@ -69,6 +69,10 @@ public class PutSettingExCommand extends CallCommandHandlerEx {
     public static A_CODE putRestrictNewApps(Context context, boolean restrict) { return putGen(context, GetSettingExCommand.SETTING_RESTRICT_NEW_APPS, String.valueOf(restrict)); }
     public static A_CODE putNotifyNewApps(Context context, boolean notify) { return putGen(context, GetSettingExCommand.SETTING_NOTIFY_NEW_APPS, String.valueOf(notify)); }
 
+    public static A_CODE putNotifyOnUse(Context context, boolean notify) { return putGen(context, GetSettingExCommand.SETTING_NOTIFY_ON_USE, String.valueOf(notify)); }
+
+    public static A_CODE putNotifyOnCrash(Context context, boolean notify) { return putGen(context, GetSettingExCommand.SETTING_NOTIFY_ON_CRASH, String.valueOf(notify)); }
+
 
     public static A_CODE putForceStop(Context context, int uid, String packageName, boolean forceStop) {
         if(!Str.isEmpty(packageName) && !UserIdentity.GLOBAL_NAMESPACE.equalsIgnoreCase(packageName)) {
