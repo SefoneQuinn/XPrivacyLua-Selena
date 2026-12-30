@@ -4,6 +4,10 @@
 
     <!-- https://developer.android.com/preview/privacy/package-visibility -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Android 13+ refuses to post any notification without this, silently. Without it both the
+         existing usage/exception reports and "Notify on hook use" never reach the screen. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -164,6 +168,17 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value=".ActivityMain" />
         </activity>
+
+        <!-- Runtime Selection prompt. It is the window a hooked call waits on, so it must be
+             low key: no history, no animation, not in recents. -->
+        <activity
+            android:name=".x.runtime.XPromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
 
         <provider
             android:name=".VXP"
