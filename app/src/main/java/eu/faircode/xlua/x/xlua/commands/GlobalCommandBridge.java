@@ -13,6 +13,7 @@ import eu.faircode.xlua.x.xlua.commands.call.ClearAppDataCommand;
 import eu.faircode.xlua.x.xlua.commands.call.DropTableCommand;
 import eu.faircode.xlua.x.xlua.commands.call.ForceStopAppCommand;
 import eu.faircode.xlua.x.xlua.commands.call.GetAppDirectoriesCommand;
+import eu.faircode.xlua.x.runtime.XPromptCommand;
 import eu.faircode.xlua.x.xlua.commands.call.GetAppInfoCommand;
 import eu.faircode.xlua.x.xlua.commands.call.GetBridgeVersionCommand;
 import eu.faircode.xlua.x.xlua.commands.call.GetDatabasePathCommand;
@@ -29,6 +30,7 @@ import eu.faircode.xlua.x.xlua.commands.call.PutAssignmentCommand;
 import eu.faircode.xlua.x.xlua.commands.call.PutConfigCommand;
 import eu.faircode.xlua.x.xlua.commands.call.PutHookExCommand;
 import eu.faircode.xlua.x.xlua.commands.call.PutSettingExCommand;
+import eu.faircode.xlua.x.xlua.commands.call.NotifyUseCommand;
 import eu.faircode.xlua.x.xlua.commands.call.ReportCommand;
 import eu.faircode.xlua.x.xlua.commands.call.SetAppProfileCommand;
 import eu.faircode.xlua.x.xlua.commands.packet.CallPacket;
@@ -60,6 +62,7 @@ public class GlobalCommandBridge {
                 .registerCall(GetBridgeVersionCommand.class)
 
                 .registerCall(ReportCommand.class)
+                .registerCall(NotifyUseCommand.class)
 
                 .registerCall(DropTableCommand.class)
                 .registerCall(PutHookExCommand.class)
@@ -80,6 +83,7 @@ public class GlobalCommandBridge {
                 .registerCall(GetProfileListCommand.class)
 
                 .registerCall(GetAppDirectoriesCommand.class)
+                .registerCall(XPromptCommand.class)
 
                 .registerQuery(GetAppsCommand.class, true)
                 .registerQuery(GetHooksCommand.class, true)
