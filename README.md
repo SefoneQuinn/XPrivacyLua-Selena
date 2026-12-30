@@ -176,6 +176,6 @@ Credits / Help
 [Pre Fork] <br>
 *Detections research etc. [HUBERTH](https://t.me/HubertHub)*
 
-
+*Current Maintainer. [Sefone](https://github.com/SefoneQuinn)*
 
 
