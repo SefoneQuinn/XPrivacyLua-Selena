@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name" translatable="false">XPL-EX</string>
-    <string name="channel_privacy" translatable="false">XPrivacyLua</string>
+    <string name="app_name" translatable="false">Selena</string>
+    <string name="channel_privacy" translatable="false">Selena</string>
 
     <string name="title_license" translatable="false">
         This app is meant to be used to protect your privacy. Modified and Extended from ObbedCode much love.
@@ -46,36 +46,24 @@
         If possible, apps are automatically stopped to apply (or remove) restrictions immediately,
         but applying restrictions to some apps requires a device restart (see icons below).
         <![CDATA[<br><br>]]>Long press on an app name or icon to start the app.
-        <![CDATA[<br><br>]]>See <![CDATA[<a href="https://github.com/0bbedCode/XPL-EX/blob/master/README.md">the documentation</a>]]>
-        and <![CDATA[<a href="https://github.com/0bbedCode/XPL-EX/blob/master/FAQ.md">the frequently asked questions</a>]]> for more information.
     </string>
 
     <string name="thank_you" translatable="false">
-        Hello this is ObbedCode, thanks for all the Love i will keep this project going til I DIE!.
-        <![CDATA[<br><br>]]> Privacy will never be lost I wont stop til each app is FULLY black boxed.
-        <![CDATA[<br><br>]]>This is my Art, Quality over Quantity so be patience pls and thanks to all who are patient!.
+        Thanks for all the Love, this project keeps going.
+        <![CDATA[<br><br>]]> Privacy will never be lost, not until each app is FULLY black boxed.
+        <![CDATA[<br><br>]]>Quality over Quantity, so be patience pls and thanks to all who are patient!.
    </string>
 
     <string name="menu_whats_new_button" translatable="false">Whats New!</string>
 
     <string name="whats_new" translatable="false">
-        Whats new in 1.5.X Update XPL-EX (ObbedCode) v2
+        Whats new in 1.5.X Update Selena v2
 
         <![CDATA[<br><br>]]>This is my Art! Enjoy love all, smile, be happy, enjoy what you do!
         <![CDATA[<br>]]>Free, Open Source, No Analytics, No Servers, offline ...
         <![CDATA[<br><br>]]> Shout out to Hubert (always keeps me informed updated!) (want to hide root ? this is your man!)
-        <![CDATA[<br>]]>Telegram: <![CDATA[<a href="https://t.me/HubertHub">HubertHub</a>]]>
-
-        <![CDATA[<br><br>]]><![CDATA[<a href="https://t.me/xpl_ex">XPL-EX Announcements</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://t.me/XPL_EX_CHAT">XPL-EX Chat</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://github.com/0bbedCode/XPL-EX">GitHub</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://xdaforums.com/t/xpl-ex-xprivacylua-ex-android-privacy-manager-hooking-manager-extended.4652573/">XDA</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://www.instagram.com/obbedcode">Instagram (ObbedCode)</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://www.nulled.to/user/1216641-obbedcode">Nulled</a>]]>
 
         <![CDATA[<br><br>]]> VDInfos. Grabbing your own Device info cool dev
-        <![CDATA[<br>]]><![CDATA[<a href="https://xdaforums.com/t/app-vdinfos.4097379/">XDA</a>]]>
-        <![CDATA[<br>]]><![CDATA[<a href="https://github.com/VD171/VD-Infos">GitHub</a>]]>
 
         <![CDATA[<br><br>]]> 1.5.5 XPL155R
         <![CDATA[<br>]]>• Started Implementation of the CELL/GSM Hooks! Enable Collection (Telephony) to view Them (No Cell Towers yet)
@@ -135,7 +123,7 @@
         <![CDATA[<br>]]>• Improved Type Resolving for Hook Definitions
         <![CDATA[<br>]]>• Added Ability to Target Multiple Classes with a Hook Definition Delimiting each Target Class with \'|\'
         <![CDATA[<br>]]>• Removed Storage UUID Hooks (Storage Volume UUIDs are not Unique)
-        <![CDATA[<br>]]>• Added Storage Available Size Hooks (x3) (No you cant Control the Value it is fine let XPL-EX Handle it)
+        <![CDATA[<br>]]>• Added Storage Available Size Hooks (x3) (No you cant Control the Value it is fine let Selena Handle it)
         <![CDATA[<br>]]>• Added Android User Account Creation Date Hooks
         <![CDATA[<br>]]>• Added Setting to Control a List of Force to Show Settings versus using Defaults if Returned
         <![CDATA[<br>]]>• Added Popup Dialog for Long Setting Descriptions
@@ -328,8 +316,10 @@
 
    </string>
 
-    <string name="warning_bulk_check" translatable="false">Selecting this will Enable Every Hook Possible (Super Highly NOT recommended). Why ? Why use a BOMB causing Chaos, when you should Enable what you think is best Needed for your situation.\n\nRemember, in Settings "unique" Filter is everything that can be used to Identify you, the rest does not matter. \n\nIf you Continue, you are NOT to ask for Help if Target App Crashes or acts abnormally, you accept such behaviour due to a lack of patience. (Do NOT ask for Help if App Crashes when you Select all at once) \n\nSelect what is NEEDED by Testing, Trying, or FAQ. \n\n\nOnce you click (ok) this Dialog will never Appear again hence the Long Timeout (READ THIS DAMN MESSAGE!!!)</string>
+    <string name="warning_bulk_check" translatable="false">Selecting this will Enable Every Hook Possible (Super Highly NOT recommended). Why ? Why use a BOMB causing Chaos, when you should Enable what you think is best Needed for your situation.\n\nRemember, in Settings "unique" Filter is everything that can be used to Identify you, the rest does not matter. \n\nIf you Continue, you are NOT to ask for Help if Target App Crashes or acts abnormally, you accept such behaviour due to a lack of patience. (Do NOT ask for Help if App Crashes when you Select all at once) \n\nSelect what is NEEDED by Testing, Trying, or FAQ. \n\n\nOnce you click (ok) this Dialog will never Appear again hence the Long Timeout (READ THIS DAMN MESSAGE!!!)\n\nRuntime Selection is in BETA. It is still being stabilised: a circle may not arm, or may arm on a hook and stay there, and switching it off and on again clears what it collected. Try it, do not depend on it yet.</string>
     <string name="warning_bulk_check_title" translatable="false">Select all Hooks ?</string>
+    <!-- Shown when a restriction is first enabled: Runtime Selection is not finished yet. -->
+    <string name="runtime_selection_beta_notice" translatable="false">Runtime Selection is in BETA. It is still being stabilised: a circle may not arm, or may arm on a hook and stay there, and "always" answers it collected can be cleared by switching it off and on again. Use it to try the idea, not to protect an app you depend on.</string>
 
 
     <string name="warning_hook_ad_analytics" translatable="false">This will attempt to disable the analytics libraries from being loaded into the application. This does not support all (80+) right now, so be patient until I get around to all of them. If analytics are still being loaded in or ads are still appearing, it means they are not supported for now. This can also cause applications to crash if they heavily depend on the analytics/ad library. IF Application Crashes go into the New HOOK UI and disable some of the Ad Analytics Hooks test app rinse and repeat until you find the Hook that is crashing it. I WILL not help with this as Disabling ads and analytics can crash some apps so figure out your self what is causing it disable it!</string>
@@ -417,11 +407,11 @@
     <string name="btn_create_network" translatable="false">Create New Network</string>
 
 
-    <string name="msg_error_mismatch_bridge_version" translatable="false">The Service Bridge Version [%s] does not Match the Current App Installed Version [%s]. Make sure you Checked (SettingsStorage) in LSPosed under XPL-EX then Reboot your Device!</string>
+    <string name="msg_error_mismatch_bridge_version" translatable="false">The Service Bridge Version [%s] does not Match the Current App Installed Version [%s]. Make sure you Checked (SettingsStorage) in LSPosed under Selena then Reboot your Device!</string>
 
 
-    <string name="msg_error_service" translatable="false">Failed to Contact the Service for a Database Check!\n\nMake sure if you have (SettingsStorage) Selected in LSPosed under XPL-EX.\n\nIf it Un-Checks in LSPosed (that is fine) Just make sure you at least checked it ONCE, then restarted your Device (does not hurt to try again).\n\nFinally if you updated XPL-EX or Installed it, Make sure again you Re-Check SettingsSecure and Reboot your Phone!!!</string>
-    <string name="msg_error_service_bridge" translatable="false">Command to check the Service Bridge Update can not be contacted!\n\nMake sure you to Select in LSPosed (SettingsStorage) under XPL-EX again in LSPosed.\n\nThen Reboot your Phone! Command Service Bridge with Commands shall be Updated then!\n\nIf errors still occur please Contact the Dev!</string>
+    <string name="msg_error_service" translatable="false">Failed to Contact the Service for a Database Check!\n\nMake sure if you have (SettingsStorage) Selected in LSPosed under Selena.\n\nIf it Un-Checks in LSPosed (that is fine) Just make sure you at least checked it ONCE, then restarted your Device (does not hurt to try again).\n\nFinally if you updated Selena or Installed it, Make sure again you Re-Check SettingsSecure and Reboot your Phone!!!</string>
+    <string name="msg_error_service_bridge" translatable="false">Command to check the Service Bridge Update can not be contacted!\n\nMake sure you to Select in LSPosed (SettingsStorage) under Selena again in LSPosed.\n\nThen Reboot your Phone! Command Service Bridge with Commands shall be Updated then!\n\nIf errors still occur please Contact the Dev!</string>
 
     <string name="msg_error_generic_global" translatable="false">Sorry this Action is not Allowed on Global! </string>
 
@@ -474,7 +464,7 @@
     <string name="msg_hint_clear_app" translatable="false">Clear target Application Data!</string>
     <string name="msg_hint_logs" translatable="false">Target app Logs!</string>
     <string name="msg_hint_force_stop" translatable="false">Force Stop target Application!</string>
-    <string name="msg_hint_reset_settings" translatable="false">Reset XPL-EX Settings back to Default aka Nothing!</string>
+    <string name="msg_hint_reset_settings" translatable="false">Reset Selena Settings back to Default aka Nothing!</string>
 
     <string name="msg_hint_create_configs" translatable="false">Create a Config what more to say ?</string>
     <string name="msg_hint_manage_configs" translatable="false">Edit and Manager your Configs</string>
@@ -573,7 +563,7 @@
     <string name="msg_delete_config" translatable="false">Are you sure you really want to Delete this Config ? (whole config) </string>
     <string name="msg_na_randomizer" translatable="false">This setting does not have a Randomizer and or you set the Randomizer to N/A. Reason most likely is due to the Fact that there are SOO many settings to make Randomizers for all is asking North Korea to free its people. That being said as each Update comes more Randomizers will come, in the mean Time Use Google to find out what you think best fits this setting and use Description for help and maybe a Possible Format. Thank you! </string>
     <string name="msg_delete_property" translatable="false">Are you sure you want to delete the property? This will Delete the MAP (object that links the Property Name to a Setting) and the Actual Property Setting Value (not the linked setting but the setting that specifies control on the property)</string>
-    <string name="msg_no_groups" translatable="false">Error it appears that 0 Groups have been returned. Make sure you have Restarted your phone when and if you first installed the APK, and Either you have no (collections) selected / enabled and or You have interfering (Collections) Enabled. Having the (old) (Privacy) collection and the (new) (PrivacyEx) collection enabled can cause this. Disable one of them (Recommend to disable Privacy) then try again. You can control this within the Pro Application that is provided in the Pins in the XPL-EX Channel. Opening the Pro Companion app on the first screen will show you the Collections, having (Privacy) and (PrivacyEx) Collections both enabled can cause issues. </string>
+    <string name="msg_no_groups" translatable="false">Error it appears that 0 Groups have been returned. Make sure you have Restarted your phone when and if you first installed the APK, and Either you have no (collections) selected / enabled and or You have interfering (Collections) Enabled. Having the (old) (Privacy) collection and the (new) (PrivacyEx) collection enabled can cause this. Disable one of them (Recommend to disable Privacy) then try again. You can control this within the Pro Application that is provided in the Pins in the Selena Channel. Opening the Pro Companion app on the first screen will show you the Collections, having (Privacy) and (PrivacyEx) Collections both enabled can cause issues. </string>
 
     <string name="msg_old_group" translatable="false">HEY I noticed you have original M66Bs Collection enabled (Privacy) I WILL be disabling this without your choice as this is to prevent people from getting confused and or complaining about issues solved years ago. That being said IF you go out and enable it again I will NOT help you if you have issues as I do no longer support or maintain that collection. Any issues relating to the fact you have a old outdated collection will be 100% ignored!</string>
 
@@ -969,8 +959,6 @@
     <string name="description_hook_group_get_clipboard" translatable="false">
     Protects clipboard data by controlling read access. This hook prevents applications from monitoring or reading text and data that youve copied to the clipboard.
 </string>
-    Hardware Groups:
-    ```xml
     <string name="description_hook_group_hardware_spoof_cpu_ex" translatable="false">
     Extended CPU information spoofing. This hook modifies reported CPU characteristics, core counts, and hardware capabilities to prevent device fingerprinting through processor identification.
 </string>
@@ -990,6 +978,13 @@
     <string name="description_hook_group_hardware_spoof_memory" translatable="false">
     Controls memory-related information reported to applications. This hook modifies reported RAM size, memory characteristics, and availability details to prevent device fingerprinting through memory specifications.
 </string>
+    <string name="group_hardware_spoof_drm">DRM</string>
+    <string name="description_hook_group_hardware_spoof_drm" translatable="false">
+    Makes this app see a device with no DRM at all: no supported scheme, no properties, no security level, no HDCP level, no key request and no offline licence. Apps that need DRM will refuse to play protected content instead of fingerprinting the device through it. The unique DRM device id is left to the identification group, where it is spoofed rather than blanked.
+</string>
+    <!-- Hook group info ("i" on a row) -->
+    <string name="title_hook_info" translatable="false">What this group does</string>
+    <string name="hook_info_no_description" translatable="false">No description has been written for this group yet.</string>
     <!-- Hide Group -->
     <string name="description_hook_group_hide_vpn_state" translatable="false">
     Conceals VPN connection status from applications. This hook prevents apps from detecting active VPN connections through multiple detection methods, helping maintain privacy when using VPN services.
@@ -1099,7 +1094,7 @@
 
     <!-- Help Dialog - Super Random -->
     <string name="help_super_random_title" translatable="false">Super Random</string>
-    <string name="help_super_random_description" translatable="false">This sets the selected Setting(s) to use \"%random%\" binding flags. When XPL-EX loads settings for the Target Application at runtime, it will generate fresh random values for that app instance. These runtime values clear when the app stops, generating new randoms on next launch.</string>
+    <string name="help_super_random_description" translatable="false">This sets the selected Setting(s) to use \"%random%\" binding flags. When Selena loads settings for the Target Application at runtime, it will generate fresh random values for that app instance. These runtime values clear when the app stops, generating new randoms on next launch.</string>
 
     <!-- Help Dialog - Hook Control -->
     <string name="help_hook_title" translatable="false">Hook Control</string>
@@ -1129,11 +1124,37 @@
 
     <string name="pro_fingerprint" translatable="false">1062ae961d78854f6c9cd872c4388232849c799</string>
     <!-- Shown in the title bar / floating pill of the app list screen only; the launcher label is untouched -->
-    <string name="app_name_ui">XPrivacyLua Selena</string>
+    <string name="app_name_ui">XPL-EX-Selena</string>
+    <string name="msg_notifications_denied">Notifications are blocked. Allow them for Selena in Android settings, or the reports will never appear.</string>
+    <string name="menu_notify_use">Notify on hook use</string>
+    <string name="menu_notify_use_desc">A notification for every hooked function an app uses: Restricted, Spoofed or Crash</string>
+    <string name="menu_notify_crash">Notify on crash</string>
+    <string name="msg_donation_declined">Thank you for the Consideration 🙂, But I don\'t accept donations, If you want you can help me in Language Translation or UI Design or Code instead of Donation, Thank you again💐</string>
+    <string name="menu_notify_crash_desc">Only the Crash part: a notification when a hook throws, and nothing for Restricted or Spoofed. Works with Notify on hook use on or off.</string>
+    <string name="log_type_all">All</string>
+    <string name="log_type_crash">Crash</string>
+    <string name="log_type_usage">Usage</string>
+    <string name="log_type_install">Install</string>
+    <string name="log_crash_header">Crash: the hook threw while handling this call</string>
+    <string name="button_copy_crash_log">Copy crash log</string>
+    <string name="title_crash_log">Crash log</string>
+    <string name="msg_crash_log_copied">Crash log copied (%1$d)</string>
+    <string name="msg_crash_log_empty">No crashes logged for this app</string>
     <string name="menu_floating_ui">Floating pills UI</string>
     <string name="menu_floating_ui_desc">Header as floating pills instead of a title bar</string>
     <string name="menu_open_drawer">Menu</string>
     <string name="menu_more">More</string>
     <string name="restart_required">The header is rebuilt when the app starts. Restart now to apply the change?</string>
     <string name="restart_now">Restart now</string>
+    <string name="runtime_selection">Runtime Selection</string>
+    <string name="runtime_header">Runtime | Restrict</string>
+    <string name="runtime_hook">Hook</string>
+    <string name="runtime_notify">Notify</string>
+    <string name="runtime_all_hooks">All Hooks</string>
+    <string name="runtime_all_notify">All Notify Me</string>
+    <string name="group_last_used">Last used %s</string>
+    <string name="group_use_overlay">Draw over other apps</string>
+    <string name="description_hook_group_use_overlay" translatable="false">
+    Stops this app from opening a window that draws over other apps. Only the overlay window types are blocked (system alert, system overlay and, from Android 8, application overlay), including retyping an existing window into one. The app\'s own windows, dialogs and popups keep working.
+</string>
 </resources>

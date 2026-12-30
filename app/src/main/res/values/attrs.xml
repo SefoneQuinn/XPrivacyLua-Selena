@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colour of a CHECKED circle: the Runtime Selection dot, the Hook dot, the group strip dots.
+         Set per theme so light and dark can differ; XRadioView.themeOn() reads it first. -->
+    <attr name="colorDotOn" format="color" />
+</resources>

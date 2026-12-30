@@ -28,7 +28,15 @@
 
     <color name="lightColorUidChip">#335E5566</color>
     <color name="darkColorUidChip">#4D5E5566</color>
-    <color name="colorAccent">#5FA8D3 </color>
+    <color name="colorAccent">#5FA8D3</color>
+
+    <!-- The SELECTED circle (Runtime Selection / Hook dots, group strip dots).
+         This is the single place the colour lives: change these two lines and every dot in the app
+         follows. It used to be the accent above, which is a light blue that read as "static blue, not
+         themed" - these are the theme's own primary hue instead (#5E5566), lightened for the dark
+         theme so a checked dot still separates from the #303030 surface. -->
+    <color name="colorDotOnLight">#5E5566</color>
+    <color name="colorDotOnDark">#A99BBE</color>
     <color name="colorUnsavedSetting">#D94C4C</color>
 
 
