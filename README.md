@@ -39,7 +39,7 @@ Installation / Requirements
 * Android 6-7: download, install, and activate [Xposed](http://forum.xda-developers.com/xposed) [Legacy]
 * Android 8.1-12: download, install, and activate [LSPosed](https://forum.xda-developers.com/t/lsposed-xposed-framework-8-0-11-0-edxposed-alternetive.4228973/)
 * Android 8.1-17 download, install, and activate [Vector](https://github.com/JingMatrix/Vector/) [Modern Xposed] 
-* Download, install, and activate [XPL-EX](https://github.com/SefoneQuinn/XPrivacyLua-Selena/)
+* Download, install, and activate [XPL-EX](https://github.com/SefoneQuinn/XPrivacyLua-Selena)
 
 LSPosed/Vector: please make sure that any app you want to restrict is [in the 'scope'](https://github.com/LSPosed/LSPosed/wiki/How-to-use-it#install--activate-modules) of LSposed.
 <br><br>
