@@ -1,4 +1,5 @@
-# Centralized icons — how to re-skin
+# Centralized icons
+This is a Readme before the show how to re-skin
 
 Everything in this folder exists so that **changing an icon means editing one file in one
 place**, instead of hunting through `drawable-mdpi/ … drawable-xxxhdpi/` across the project.
