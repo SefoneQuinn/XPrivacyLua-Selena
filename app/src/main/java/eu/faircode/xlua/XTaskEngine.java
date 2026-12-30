@@ -5,8 +5,10 @@ import android.os.Looper;
 import android.util.Log;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -32,14 +34,22 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class XTaskEngine {
     private static final String TAG = "XLua.XTaskEngine";
 
-    /** Workers we keep alive under normal load. */
-    public static final int SOFT_CAP = 3;
+    /**
+     * Workers we keep alive under normal load. The pool is meant to be wide: the point of the
+     * engine is not to be stingy with threads, it is that a worker always stops, and that a task
+     * which hangs is carried by another worker instead of blocking the rest.
+     */
+    public static final int SOFT_CAP = 12;
     /** Never cross this many workers, whatever happens. */
-    public static final int HARD_CAP = 4;
+    public static final int HARD_CAP = 24;
     /** A worker idles out after this long with no work. */
     public static final long IDLE_STOP_MS = 15000L;
     /** Queued tasks before overflow starts dropping. */
-    public static final int QUEUE_CAP = 32;
+    public static final int QUEUE_CAP = 96;
+    /** A task running longer than this is treated as hung: its result is dropped. */
+    public static final long TASK_TIMEOUT_MS = 10000L;
+    /** How often the watchdog looks for hung tasks. */
+    public static final long WATCHDOG_MS = 2000L;
 
     /** Result holder so the engine never hands a worker a raw mutable callback. */
     public interface Work<T> { T run() throws Throwable; }
@@ -51,6 +61,10 @@ public final class XTaskEngine {
         final long generation;
         final Work<?> work;
         final Then<Object> then;
+
+        /** set by the watchdog when the work overruns {@link #TASK_TIMEOUT_MS} */
+        volatile boolean abandoned = false;
+        volatile long startedAt = 0L;
 
         @SuppressWarnings("unchecked")
         Task(String name, long generation, Work<?> work, Then<?> then) {
@@ -68,6 +82,11 @@ public final class XTaskEngine {
     private final Map<String, Long> dropped = new HashMap<>();
 
     private int workers = 0;
+    /** workers parked in lock.wait() right now - new work goes to one of these, not to a new thread */
+    private int idleWorkers = 0;
+    /** tasks currently executing, so the watchdog can spot a hang */
+    private final Map<Task, Boolean> running = new LinkedHashMap<>();
+    private boolean watchdogStarted = false;
     private boolean shutdown = false;
 
     // ------------------------------------------------------------------ shared engine
@@ -141,7 +160,12 @@ public final class XTaskEngine {
 
             queue.addLast(new Task(name, generation.get(), work, then));
 
-            if (workers < SOFT_CAP || (workers < HARD_CAP && queue.size() > workers)) {
+            startWatchdogLocked();
+
+            // An idle worker (or one that is just finishing its current task and about to poll
+            // again) takes this; only grow the pool when nothing is free to pick it up.
+            final boolean someoneFree = idleWorkers > 0 || (workers > 0 && queue.size() <= workers);
+            if (!someoneFree && (workers < SOFT_CAP || (workers < HARD_CAP && queue.size() > workers))) {
                 workers++;
                 Thread thread = new Thread(this::loop, "xpl-worker-" + workers);
                 thread.setDaemon(true);
@@ -159,6 +183,67 @@ public final class XTaskEngine {
         }
     }
 
+    /**
+     * Starts the hang watchdog once per engine. It does not kill anything - Java cannot - it marks
+     * the overrunning task abandoned (its result is dropped) and lets a fresh worker pick up the
+     * queue, so one stuck call can never hold up the rest.
+     */
+    private void startWatchdogLocked() {
+        if (watchdogStarted)
+            return;
+
+        watchdogStarted = true;
+        Thread thread = new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(WATCHDOG_MS);
+                } catch (InterruptedException ignored) {
+                    return;
+                }
+
+                int hung = 0;
+                synchronized (lock) {
+                    if (shutdown)
+                        return;
+
+                    long now = System.currentTimeMillis();
+                    for (Task task : new ArrayList<>(running.keySet())) {
+                        if (task.startedAt <= 0L || task.abandoned)
+                            continue;
+
+                        if (now - task.startedAt >= TASK_TIMEOUT_MS) {
+                            task.abandoned = true;
+                            hung++;
+                            Log.w(TAG, "Task '" + task.name + "' has been running for "
+                                    + (now - task.startedAt) + " ms - abandoned, hand-off to another worker");
+                        }
+                    }
+
+                    // make room for the work the hung thread is holding
+                    if (hung > 0 && workers < HARD_CAP) {
+                        workers++;
+                        Thread replacement = new Thread(this::loop, "xpl-worker-" + workers);
+                        replacement.setDaemon(true);
+                        replacement.setPriority(Thread.NORM_PRIORITY - 1);
+                        try {
+                            replacement.start();
+                        } catch (Throwable e) {
+                            workers--;
+                            Log.e(TAG, "Failed to start replacement worker: " + e);
+                        }
+                    }
+                }
+            }
+        }, "xpl-watchdog");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        try {
+            thread.start();
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to start watchdog: " + e);
+        }
+    }
+
     private void loop() {
         while (true) {
             Task task;
@@ -170,10 +255,13 @@ public final class XTaskEngine {
                         return;
                     }
 
+                    idleWorkers++;
                     try {
                         lock.wait(IDLE_STOP_MS);
                     } catch (InterruptedException ignored) {
                         // fall through, re-check the queue
+                    } finally {
+                        idleWorkers--;
                     }
 
                     task = queue.pollFirst();
@@ -182,6 +270,11 @@ public final class XTaskEngine {
                         workers--;
                         return;
                     }
+                }
+
+                if (task != null) {
+                    task.startedAt = System.currentTimeMillis();
+                    running.put(task, Boolean.TRUE);
                 }
             }
 
@@ -194,6 +287,21 @@ public final class XTaskEngine {
                     ok = false;
                     Log.e(TAG, "Task '" + task.name + "' failed: " + e);
                 }
+            }
+
+            synchronized (lock) {
+                running.remove(task);
+            }
+
+            if (task.abandoned) {
+                // the watchdog gave up on this one; retire the worker instead of reusing it, so a
+                // permanently stuck task cannot keep a slot in the pool
+                Log.w(TAG, "Worker retired after hung task '" + task.name + "'");
+                synchronized (lock) {
+                    workers--;
+                    lock.notifyAll();
+                }
+                return;
             }
 
             if (!ok)

@@ -33,6 +33,7 @@ import android.util.Log;
 import de.robv.android.xposed.XposedBridge;
 import eu.faircode.xlua.api.xstandard.UserIdentityPacket;
 import eu.faircode.xlua.api.xlua.XLuaCall;
+import eu.faircode.xlua.x.runtime.XPromptStore;
 import eu.faircode.xlua.x.xlua.LibUtil;
 import eu.faircode.xlua.x.xlua.commands.call.GetSettingExCommand;
 
@@ -119,6 +120,14 @@ public class ReceiverPackage extends BroadcastReceiver {
 
                     XLuaCall.clearApp(context, uid, packageName, true);
                     XUtil.cancelAsUser(ctx, "xlua_new_app", uid, userid);
+
+                    // Runtime Selection answers belong to that uid: removed with the app, so a
+                    // reinstall starts clean and no old answer can be inherited by a new uid.
+                    try {
+                        XPromptStore.purgeUid(context, uid);
+                    } catch (Throwable e) {
+                        Log.e(TAG, "Failed to purge the Runtime Selection answers for uid=" + uid + ", Error=" + e);
+                    }
                 }
             }
         } catch (Throwable ex) {

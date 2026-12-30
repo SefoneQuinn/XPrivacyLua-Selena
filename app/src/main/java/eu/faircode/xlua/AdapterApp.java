@@ -56,13 +56,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.widget.AppCompatCheckBox;
+import eu.faircode.xlua.x.ui.widgets.XRadioView;
 import androidx.constraintlayout.widget.Group;
 import androidx.fragment.app.FragmentManager;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import eu.faircode.xlua.DebugUtil;
 import eu.faircode.xlua.x.ui.core.AppIconCache;
 import eu.faircode.xlua.api.hook.XLuaHook;
 import eu.faircode.xlua.api.hook.assignment.LuaAssignmentPacket;
@@ -84,6 +85,8 @@ import eu.faircode.xlua.x.xlua.commands.call.PutSettingExCommand;
 import eu.faircode.xlua.x.xlua.database.A_CODE;
 import eu.faircode.xlua.x.xlua.hook.AssignmentPacket;
 import eu.faircode.xlua.x.xlua.hook.AppXpPacket;
+import eu.faircode.xlua.x.runtime.XPromptStore;
+import eu.faircode.xlua.x.runtime.XAndroidPrompt;
 import eu.faircode.xlua.x.xlua.hook.AssignmentUtils;
 import eu.faircode.xlua.x.xlua.hook.AssignmentsPacket;
 import eu.faircode.xlua.x.xlua.hook.IAssignListener;
@@ -126,7 +129,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         //ivProfile
         final ImageView ivExpander, ivIcon, ivPersistent, ivSettings;
         final TextView tvLabel,tvUid, tvPackage, tvAndroid;
-        final AppCompatCheckBox cbAssigned, cbForceStop;
+        final XRadioView cbAssigned, cbForceStop, cbNotify;
         final RecyclerView rvGroup;
         final Group grpExpanded;
         final AdapterGroup adapter;
@@ -145,6 +148,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             tvAndroid = itemView.findViewById(R.id.tvAndroid);
             cbAssigned = itemView.findViewById(R.id.cbAssigned);
             cbForceStop = itemView.findViewById(R.id.cbForceStop);
+            cbNotify = itemView.findViewById(R.id.cbNotify);
 
             //ivHooks = itemView.findViewById(R.id.ivGroupHooks);
             //ivConfigs = itemView.findViewById(R.id.ivConfigsButton);
@@ -159,8 +163,11 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             llm.setAutoMeasureEnabled(true);
             rvGroup.setLayoutManager(llm);
             adapter = new AdapterGroup(fragmentLoader);
+            // a group row writes the same store the app row reads: keep the circle above in step
+            adapter.setOnStateChanged(this::updateAssignedState);
             rvGroup.setAdapter(adapter);
-            rvGroup.addItemDecoration(GroupHelper.createGroupDivider(itemView.getContext()));
+            // No painted category dividers any more: the category strips are real rows of the
+            // nested list now, so they carry the icon and the two circles and fold their groups.
             grpExpanded = itemView.findViewById(R.id.grpExpanded);
 
             //fragmentLoader.
@@ -171,8 +178,9 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             itemView.setOnLongClickListener(this);
             ivSettings.setOnClickListener(this);
             ivSettings.setOnLongClickListener(this);
-            cbAssigned.setOnCheckedChangeListener(this);
-            cbForceStop.setOnCheckedChangeListener(this);
+            cbAssigned.watch(this);
+            cbForceStop.watch(this);
+            cbNotify.watch(this);
             //ivHooks.setOnClickListener(this);
             //ivHooks.setOnLongClickListener(this);
             //ivConfigs.setOnClickListener(this);
@@ -191,8 +199,9 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             itemView.setOnLongClickListener(null);
             ivSettings.setOnClickListener(null);
             ivSettings.setOnLongClickListener(null);
-            cbAssigned.setOnCheckedChangeListener(null);
-            cbForceStop.setOnCheckedChangeListener(null);
+            cbAssigned.unwatch();
+            cbForceStop.unwatch();
+            cbNotify.unwatch();
             //ivHooks.setOnClickListener(null);
             //ivHooks.setOnLongClickListener(null);
             //ivConfigs.setOnClickListener(null);
@@ -215,7 +224,9 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                 switch (view.getId()) {
                     case R.id.itemView:
                         ViewUtil.internalUpdateExpanded(expanded, pkgName);
-                        updateExpand();
+                        // animate: this is the tap. updateExpand() without an argument stays the
+                        // bind path, which must never animate.
+                        updateExpand(true);
                         break;
                     /*case R.id.ivGroupHooks:
                         Intent settingIntent = new Intent(view.getContext(), ActivityAppControl.class);
@@ -313,12 +324,33 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         @Override
         public void onCheckedChanged(final CompoundButton compoundButton, boolean checked) {
             try {
+                if (internalUpdate)
+                    return;
+
                 Log.i(TAG, "Check changed");
-                final AppXpPacket app = filtered.get(getAdapterPosition());
+                // the bound app is what the row is showing; getAdapterPosition() can already
+                // point at a neighbour after an earlier notify, and notifying the wrong row is
+                // what made an unrelated row pop its group list open
+                final AppXpPacket app = rowApp();
+                if (app == null)
+                    return;
                 final Context context = compoundButton.getContext();
                 switch (compoundButton.getId()) {
                     case R.id.cbAssigned:
-                        if(checked && (warn)) {
+                        // One action, one tap, and the tap follows what is drawn: the circle is on when
+                        // anything is assigned, so an off-looking circle arms everything, and an
+                        // on-looking circle clears both - assignments and Runtime Selection.
+                        //
+                        // Counting ask flags here as well was the bug: one leftover flag (an "Always"
+                        // answered once, or a hook id that is no longer in the list) made a circle that
+                        // looked off take the clearing path, so the row fell straight back to off and
+                        // the only way to arm the app was through the Runtime circle beside it.
+                        final boolean assignedNow = !app.getAssignments(group).isEmpty();
+                        final boolean clearing = assignedNow;
+                        Log.i(TAG, "Hook circle tapped, Pkg=" + app.packageName + " Group=" + group
+                                + " DrawnOn=" + assignedNow + " Asking=" + countAsking(context, app.uid)
+                                + " Clearing=" + clearing);
+                        if (!clearing && warn) {
                             ConfirmDialog.create()
                                     .setContext(context)
                                     .setMessage(context.getString(R.string.warning_bulk_check))
@@ -330,19 +362,62 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                                             warn = false;
                                         }catch (Exception ignored) { }
                                         TryRun.onMain(() -> {
-                                            updateAssignments(context, app, group, checked);
-                                            notifyItemChanged(getAdapterPosition());
+                                            updateAssignments(context, app, group, !clearing);
+                                            if (clearing)
+                                                clearNotify(context, app.packageName);
+                                            updateAssignedState();
                                         });
                                     })
-                                    .onCancel(() -> {
-                                        TryRun.onMain(() -> {
-                                            notifyItemChanged(getAdapterPosition());
-                                        });
-                                    })
+                                      .onCancel(() -> TryRun.onMain(this::updateAssignedState))
                                     .show(fragmentLoader.getManager(), context.getString(R.string.warning_bulk_check_title));
                         } else {
-                            updateAssignments(context, app, group, checked);
-                            notifyItemChanged(getAdapterPosition());
+                            updateAssignments(context, app, group, !clearing);
+                            if (clearing)
+                                clearNotify(context, app.packageName);
+                            updateAssignedState();
+                        }
+                        break;
+                    case R.id.cbNotify:
+                        // Notify implies Hook. On: assign everything first, then flag it to ask.
+                        // Off: only the asking stops, the assignment stays as the user left it.
+                        if (checked) {
+                            Log.i(TAG, "Runtime Selection Notify on, Pkg=" + app.packageName);
+                            XAndroidPrompt.warnIfCannotPrompt(context);
+                            if (!hasSupportedGroup(app.packageName)) {
+                                Log.i(TAG, "Runtime Selection does not cover any hook of " + app.packageName
+                                        + " yet, covered: " + XAndroidPrompt.supportedGroups());
+                                Toast.makeText(context, "Runtime Selection covers "
+                                        + XAndroidPrompt.supportedGroups() + " for now", Toast.LENGTH_SHORT).show();
+                            }
+                            // Armed only after the store says the hooks are assigned. Before, the
+                            // flag was written first and the assignment ran in the background, so a
+                            // refused assignment left "Runtime Selection on" over hooks that were
+                            // never applied - which is exactly what was reported.
+                            updateAssignments(context, app, null, true, ok -> {
+                                if (!ok) {
+                                    Log.w(TAG, "Assignment refused, not arming Runtime Selection, Pkg=" + app.packageName);
+                                    Toast.makeText(context, "Hooks could not be assigned, Runtime Selection stays off",
+                                            Toast.LENGTH_SHORT).show();
+                                    applyNotifyState(context);
+                                    return;
+                                }
+
+                                armNotify(context, app);
+                                applyNotifyState(context);
+                                if (adapter != null && adapter.getItemCount() > 0)
+                                    adapter.notifyDataSetChanged();
+                            });
+                        } else {
+                            Log.i(TAG, "Runtime Selection Notify off, Pkg=" + app.packageName);
+                            clearNotify(context, app.packageName);
+
+                            // Off is immediate: the purge is one write, so repaint straight from the
+                            // store. On is NOT repainted here - its answer only exists once the
+                            // assignment has been accepted, and repainting from a store that has not
+                            // been written yet is what made the circle appear to switch itself off.
+                            updateAssignedState();
+                            if (adapter != null && adapter.getItemCount() > 0)
+                                adapter.notifyDataSetChanged();
                         }
                         break;
                     case R.id.cbForceStop:
@@ -367,13 +442,47 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
 
         @Override
         public void setAssigned(Context context, String groupName, boolean assign) {
+            setAssigned(context, groupName, assign, null);
+        }
+
+        @Override
+        public void setAssigned(Context context, String groupName, boolean assign, IAssignListener.Done done) {
             Log.i(TAG, "Group changed: " + groupName);
-            AppXpPacket app = filtered.get(getAdapterPosition());
-            updateAssignments(context, app, groupName, assign);
-            notifyItemChanged(getAdapterPosition());
+            AppXpPacket app = rowApp();
+            if (app == null) {
+                if (done != null)
+                    done.done(false);
+                return;
+            }
+
+            updateAssignments(context, app, groupName, assign, done);
+            // in place: a full rebind here reloaded the icon and could pop the group list open
+            updateAssignedState();
         }
 
         private void updateAssignments(final Context context, final AppXpPacket app, String groupName, final boolean assign) {
+            updateAssignments(context, app, groupName, assign, null);
+        }
+
+        /** One assignment call, never throwing: the caller gets an answer either way. */
+        private A_CODE assignHooks(Context context, AppXpPacket app, List<String> hookIds, boolean assign) {
+            try {
+                return AssignHooksCommand.call(context,
+                        AssignmentsPacket.create(app.uid, app.packageName, hookIds, !assign, app.forceStop));
+            } catch (Throwable e) {
+                Log.e(TAG, "Assign failed, Pkg=" + app.packageName + ", Error=" + e);
+                return A_CODE.FAILED;
+            }
+        }
+
+        /**
+         * Assign or unassign, and hand the answer to `done` on the main thread.
+         *
+         * The answer is the point: Runtime Selection may only be armed for hooks that really are
+         * assigned, and the caller used to have no way to know, so it armed them anyway.
+         */
+        private void updateAssignments(final Context context, final AppXpPacket app, String groupName,
+                                       final boolean assign, final IAssignListener.Done done) {
             final String pkgName = app.packageName;
             Log.i(TAG, pkgName + " " + groupName + "=" + assign);
             final ArrayList<String> hookIds = new ArrayList<>();
@@ -387,8 +496,36 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                 }
             }
 
-            executor.submit(() ->
-                    AssignHooksCommand.call(context, AssignmentsPacket.create(app.uid, app.packageName, hookIds, !assign, app.forceStop)));
+            // the local list is already updated, so the nested rows can rebuild now; ensureGroups()
+            // only does work when the assignment signature actually changed
+            ensureGroups();
+
+            if (hookIds.isEmpty()) {
+                // nothing to assign: say so instead of leaving the caller waiting forever
+                if (done != null)
+                    TryRun.onMain(() -> done.done(false));
+                return;
+            }
+
+            executor.submit(() -> {
+                final A_CODE code = assignHooks(context, app, hookIds, assign);
+
+                if (DebugUtil.isDebug())
+                    Log.d(TAG, "Assign " + pkgName + " count=" + hookIds.size() + " assign=" + assign + " code=" + code);
+
+                // installed flags come back from the call: refresh the nested rows in place. The
+                // parent row is deliberately NOT rebound - that is what made the icon flicker
+                // through placeholder/real and the expanded list flash.
+                TryRun.onMain(() -> {
+                    if (boundApp == app) {
+                        ensureGroups();
+                        updateAssignedState();
+                    }
+
+                    if (done != null)
+                        done.done(code == A_CODE.SUCCESS);
+                });
+            });
         }
 
         // what this row is currently bound to, and what its nested adapter already holds
@@ -396,10 +533,195 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         List<XHook> boundHooks = null;
         int boundHooksSize = -1;
         boolean systemBackground = false;
+        /** set while we are the ones changing a checkbox, so the listener ignores it */
+        private boolean internalUpdate = false;
+        /** what this row last painted as its icon, so a rebind never flashes the placeholder */
+        private String boundIconKey = null;
+        private Bitmap boundIconBitmap = null;
         private AppXpPacket groupsApp = null;
         private int groupsHooksSize = -1;
+        private int groupsAssignSig = 0;
 
-        void updateExpand() {
+        /**
+         * Fill the group cache in the background while the row is still collapsed, so the first
+         * expand shows the hooks immediately instead of the row growing a moment later.
+         */
+        void warmGroups() {
+            final AppXpPacket app = boundApp;
+            final List<XHook> forApp = boundHooks;
+            if (app == null || forApp == null || forApp.isEmpty())
+                return;
+
+            try {
+                if (AdapterGroup.isCached(app, forApp))
+                    return;
+
+                final Context appContext = itemView.getContext().getApplicationContext();
+                XTaskEngine.run("app-groups-warm:" + app.packageName,
+                        () -> AdapterGroup.computeAndCache(app, forApp, appContext), null);
+            } catch (Throwable ignored) {
+            }
+        }
+
+        /** The app this row is actually showing, wherever the adapter has moved it to. */
+        AppXpPacket rowApp() {
+            AppXpPacket app = boundApp;
+            if (app != null)
+                return app;
+
+            try {
+                int position = getAdapterPosition();
+                if (position != RecyclerView.NO_POSITION && position >= 0 && position < filtered.size())
+                    return filtered.get(position);
+            } catch (Throwable ignored) {
+            }
+
+            return null;
+        }
+
+        /** Repaint just the assignment checkbox from the model - no rebind, no icon reload. */
+        /** The hooks of this app, which is the only set the app level circles may touch. */
+        private List<String> hookIdsFor(String pkgName) {
+            List<String> ids = new ArrayList<>();
+            try {
+                for (XHook hook : (boundHooks == null ? Collections.<XHook>emptyList() : boundHooks)) {
+                    if (hook.isAvailable(pkgName, collection))
+                        ids.add(hook.getObjectId());
+                }
+            } catch (Throwable e) {
+                Log.e(TAG, "Failed to list hooks of " + pkgName + ", Error=" + e);
+            }
+            return ids;
+        }
+
+        /** Only the hooks Runtime Selection covers: a flag on the rest could never do anything. */
+        private List<String> supportedHookIds(String pkgName) {
+            List<String> ids = new ArrayList<>();
+            for (XHook hook : (boundHooks == null ? Collections.<XHook>emptyList() : boundHooks))
+                if (XAndroidPrompt.isSupportedGroup(hook.group))
+                    ids.add(hook.getObjectId());
+
+            return ids;
+        }
+
+        /** Is there anything on this app that Runtime Selection can actually ask about? */
+        private boolean hasSupportedGroup(String pkgName) {
+            for (XHook hook : (boundHooks == null ? Collections.<XHook>emptyList() : boundHooks))
+                if (XAndroidPrompt.isSupportedGroup(hook.group))
+                    return true;
+
+            return false;
+        }
+
+        /**
+         * How many things this app asks about, counting only hooks it actually has.
+         *
+         * The plain count included every key the store held for the uid, so one leftover id - a hook
+         * that no longer exists in the collection, or an answer written by an older build - kept the
+         * circle lit after everything had been switched off.
+         */
+        private int countAsking(Context context, int uid) {
+            return XPromptStore.countEnabled(context, uid, supportedHookIds(boundApp == null ? null : boundApp.packageName));
+        }
+
+        /**
+         * Flag every hook Runtime Selection covers for this app, and every group it covers, as asking.
+         *
+         * One bulk write for the hooks and one call per GROUP (not per hook - the loop that wrote a
+         * group flag once per hook in it was where most of the log flood came from).
+         */
+        void armNotify(Context context, AppXpPacket app) {
+            List<String> ids = supportedHookIds(app.packageName);
+            XPromptStore.setSelection(context, app.uid, ids, (java.util.Collection<String>) null, XAndroidPrompt.ASK);
+
+            java.util.LinkedHashSet<String> groups = new java.util.LinkedHashSet<>();
+            if (boundHooks != null)
+                for (XHook hook : boundHooks)
+                    if (hook != null && XAndroidPrompt.isSupportedGroup(hook.group))
+                        groups.add(hook.group);
+
+            for (String group : groups)
+                XPromptStore.setGroup(context, app.uid, group, XAndroidPrompt.ASK);
+
+            Log.i(TAG, "Runtime Selection armed: " + ids.size() + " hook(s), " + groups.size() + " group(s), Pkg=" + app.packageName);
+        }
+
+        /** Paint the app level Runtime Selection circle from the store - the only thing it mirrors. */
+        private void applyNotifyState(Context context) {
+            final AppXpPacket app = boundApp;
+            if (app == null)
+                return;
+
+            int asking = countAsking(context, app.uid);
+            cbNotify.applyState(asking > 0, asking > 0);
+        }
+
+        /**
+         * Everything Runtime Selection holds for this app, gone in one write.
+         *
+         * It used to enumerate the hook ids the list happens to show, which left behind any flag for
+         * an id that is no longer there - and one such flag was enough to make the app look
+         * permanently "asking" and its Hook circle impossible to switch on.
+         */
+        private void clearNotify(Context context, String pkgName) {
+            if (boundApp == null)
+                return;
+
+            XPromptStore.purgeUid(context, boundApp.uid);
+        }
+
+        void updateAssignedState() {
+            final AppXpPacket app = boundApp;
+            if (app == null)
+                return;
+
+            try {
+                Collection<AssignmentPacket> assigned = app.getAssignments(group);
+                final int hookCount = boundHooks == null ? 0 : boundHooks.size();
+                final Context context = itemView.getContext();
+
+                internalUpdate = true;
+                cbAssigned.applyState(!assigned.isEmpty(),
+                        hookCount > 0 && assigned.size() >= hookCount);
+
+                // The circle follows the store, nothing else. It used to be tied to the assignments
+                // of this row as well (asking > 0 && !assigned.isEmpty()), so a select-all was repainted
+                // off the moment it had been written - the selection was there, the assignments were
+                // not, and the tap looked like it had done nothing. Deselect hit the same rule from the
+                // other side. Assignment is the Hook circle's business; this one is Runtime Selection.
+                int asking = countAsking(context, app.uid);
+                cbNotify.applyState(asking > 0, asking > 0);
+            } catch (Throwable e) {
+                Log.w(TAG, "Failed to update assigned state: " + e);
+            } finally {
+                internalUpdate = false;
+            }
+        }
+
+        /**
+         * The open/close transition. A new one per tap: a Transition cannot be reused while it is
+         * still running, and building one is cheap compared with a layout pass.
+         */
+        private android.transition.AutoTransition expandTransition() {
+            android.transition.AutoTransition transition = new android.transition.AutoTransition();
+            transition.setDuration(220);
+            transition.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            return transition;
+        }
+
+        void updateExpand() { updateExpand(false); }
+
+        /**
+         * Open or close this row.
+         *
+         * @param animate true only from a tap. A bind must never animate: a recycled row that is
+         *                already open would fade itself in every time it scrolled back into view,
+         *                and on a fast scroll that is exactly the flicker this page had. The
+         *                transition is started on the list, not on the row, so the rows below slide
+         *                instead of jumping, and the nested group list is filled after the height
+         *                animation rather than in the middle of it.
+         */
+        void updateExpand(boolean animate) {
             AppXpPacket app = boundApp;
             if (app == null) {
                 int position = getAdapterPosition();
@@ -410,11 +732,23 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             }
 
             boolean isExpanded = (group == null && expanded.containsKey(app.packageName) && Boolean.TRUE.equals(expanded.get(app.packageName)));
+            boolean wasExpanded = grpExpanded.getVisibility() == View.VISIBLE;
+
             ivExpander.setImageLevel(isExpanded ? 1 : 0);
             ivExpander.setVisibility(group == null ? View.VISIBLE : View.INVISIBLE);
+
+            if (animate && isExpanded != wasExpanded && itemView.getParent() instanceof ViewGroup)
+                android.transition.TransitionManager.beginDelayedTransition(
+                        (ViewGroup) itemView.getParent(), expandTransition());
+
             grpExpanded.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
-            if (isExpanded)
-                ensureGroups();
+
+            if (isExpanded) {
+                if (animate)
+                    itemView.post(this::ensureGroups);
+                else
+                    ensureGroups();
+            }
         }
 
         /**
@@ -426,15 +760,28 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             if (boundApp == null || boundHooks == null)
                 return;
 
-            if (groupsApp == boundApp && groupsHooksSize == boundHooks.size())
+            // The assignment state is part of the identity: checking an app (or a group) changes
+            // app.assignments, and without this the nested rows kept the old, grey state until a
+            // restart because the app object and the hook count had not changed.
+            final int assignSig = AdapterGroup.assignmentSignature(boundApp);
+            if (groupsApp == boundApp && groupsHooksSize == boundHooks.size() && groupsAssignSig == assignSig)
                 return;
 
             groupsApp = boundApp;
             groupsHooksSize = boundHooks.size();
+            groupsAssignSig = assignSig;
             adapter.set(boundApp, boundHooks, itemView.getContext(), () -> {
                 updateExpand();
                 wire();
             });
+        }
+
+        /** Force the nested adapter to be rebuilt after an assignment round-trip. */
+        void refreshGroups() {
+            groupsApp = null;
+            groupsHooksSize = -1;
+            groupsAssignSig = 0;
+            ensureGroups();
         }
     }
 
@@ -443,7 +790,11 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         this.fragmentLoader = loader;
         this.warn = warn;
     }
+    /** kept so the store can be refreshed from the list load without a view being involved */
+    private final Context appContext;
+
     AdapterApp(Context context) {
+        this.appContext = context == null ? null : context.getApplicationContext();
         TypedValue typedValue = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.listPreferredItemHeight, typedValue, true);
         int height = TypedValue.complexToDimensionPixelSize(typedValue.data, context.getResources().getDisplayMetrics());
@@ -460,6 +811,31 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
     /** signature of the last applied data set, so an identical reload is a no-op */
     private int lastSetSignature = 0;
 
+    /**
+     * The usage timestamps of the app list, folded into one int.
+     *
+     * This is why "Last used ..." needed a restart: the reload that onResume does was thrown away as
+     * "data unchanged", because the old signature only counted sizes - and a hook being used changes
+     * nothing about the sizes. It changes these timestamps, so now it changes the signature, the
+     * list is applied, DiffUtil sees used differ and the affected rows (and the group rows under
+     * them) rebuild with the new time.
+     */
+    private static int usageSignature(List<AppXpPacket> apps, String group) {
+        int hash = 17;
+        if (apps != null)
+            for (AppXpPacket app : apps) {
+                if (app == null)
+                    continue;
+
+                hash = hash * 31 + (app.packageName == null ? 0 : app.packageName.hashCode());
+                for (AssignmentPacket assignment : app.getAssignments(group))
+                    if (assignment != null)
+                        hash = hash * 31 + Long.hashCode(assignment.used);
+            }
+
+        return hash;
+    }
+
     void set(List<String> collection, List<XHook> hooks, List<AppXpPacket> apps) {
         // the loader can fire again for the same data (compose/return to the screen); rebuilding
         // the whole list for it is what made the page flash and stutter
@@ -467,7 +843,8 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                 + (collection == null ? 0 : collection.size() * 17)
                 + (apps == null ? 0 : apps.size() * 7)
                 + (group == null ? 0 : group.hashCode())
-                + (show == null ? 0 : show.ordinal());
+                + (show == null ? 0 : show.ordinal())
+                + usageSignature(apps, group);
         boolean firstLoad = lastSetSignature == 0;
 
         this.dataChanged = (this.hooks.size() != hooks.size());
@@ -496,6 +873,18 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                 " hooks=" + hooks.size() +
                 " apps=" + apps.size() +
                 " changed=" + this.dataChanged);
+
+        // first load only: take the store from system_server, so what the rows show is what the
+        // hooks will read. Every later write hands the whole store back with its reply.
+        try {
+            XPromptStore.refresh(appContext);
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to refresh the Runtime Selection view, Error=" + e);
+        }
+
+        // A reload that got this far is a real change (or a return to the page): let the group rows
+        // rebuild from the fresh assignment timestamps instead of reusing the previous list.
+        AdapterGroup.invalidateGroups();
 
         this.collection = collection;
         this.hooks = hooks;
@@ -982,20 +1371,31 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         // App icon: straight from the cache, decoded off the UI thread on a miss. No ImageDecoder
         // and no per-bind Glide request, which is what produced the 'unimplemented' decoder spam.
         final String iconKey = AppIconCache.key(app.packageName, app.icon, iconSize);
-        Bitmap cachedIcon = AppIconCache.get(iconKey);
         holder.ivIcon.setTag(iconKey);
-        if (cachedIcon != null)
-            holder.ivIcon.setImageBitmap(cachedIcon);
-        else {
-            holder.ivIcon.setImageResource(android.R.drawable.sym_def_app_icon);
-            if (app.icon > 0) {
-                final String pkg = app.packageName;
-                final int iconRes = app.icon;
-                final ImageView target = holder.ivIcon;
-                XTaskEngine.run("app-icon", () -> AppIconCache.load(context, pkg, iconRes, iconSize), bitmap -> {
-                    if (bitmap != null && iconKey.equals(target.getTag()))
+        if (iconKey.equals(holder.boundIconKey) && holder.boundIconBitmap != null) {
+            // same app, same slot: repaint what this row already had. No placeholder, no flicker.
+            holder.ivIcon.setImageBitmap(holder.boundIconBitmap);
+        } else {
+            Bitmap cachedIcon = AppIconCache.get(iconKey);
+            if (cachedIcon != null) {
+                holder.boundIconKey = iconKey;
+                holder.boundIconBitmap = cachedIcon;
+                holder.ivIcon.setImageBitmap(cachedIcon);
+            } else {
+                holder.ivIcon.setImageResource(android.R.drawable.sym_def_app_icon);
+                if (app.icon > 0) {
+                    final String pkg = app.packageName;
+                    final int iconRes = app.icon;
+                    final ImageView target = holder.ivIcon;
+                    XTaskEngine.run("app-icon", () -> AppIconCache.load(context, pkg, iconRes, iconSize), bitmap -> {
+                        if (bitmap == null || !iconKey.equals(target.getTag()))
+                            return;
+
+                        holder.boundIconKey = iconKey;
+                        holder.boundIconBitmap = bitmap;
                         target.setImageBitmap(bitmap);
-                });
+                    });
+                }
             }
         }
 
@@ -1019,20 +1419,29 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
 
         // Assignment info - getAssignments() allocates and scans, so ask it once per bind
         Collection<AssignmentPacket> assigned = app.getAssignments(group);
-        holder.cbAssigned.setChecked(!assigned.isEmpty());
-        holder.cbAssigned.setButtonTintList(!selectedHooks.isEmpty() && assigned.size() == selectedHooks.size()
-                ? accentTint(context)
-                : greyTint(context));
+        holder.cbAssigned.applyState(!assigned.isEmpty(),
+                !selectedHooks.isEmpty() && assigned.size() == selectedHooks.size());
 
         holder.tvAndroid.setVisibility("android".equals(app.packageName) ? View.VISIBLE : View.GONE);
-        holder.cbForceStop.setChecked(app.forceStop);
+        holder.cbForceStop.setCheckedQuietly(app.forceStop);
         holder.cbForceStop.setEnabled(!app.persistent);
+
+        // Runtime Selection, app level: the Notify circle beside the Hook circle. It mirrors the
+        // hooks of this app - grey when none of them ask, accent when every one of them does.
+        // One lookup for the whole row: the store keeps a per-package count, so a bind costs the
+        // same whether the app has two hooks or four hundred.
+        // on is on: an app whose Runtime covers a single group must still look armed
+        holder.applyNotifyState(context);
 
         // Groups are built only when the row is expanded, and then off the main thread - see
         // ViewHolder.ensureGroups(). A collapsed row costs nothing.
         holder.boundApp = app;
         holder.boundHooks = selectedHooks;
         holder.updateExpand();
+
+        // Warm the (collapsed) group list so expanding this row does not have to wait for it
+        if (group == null)
+            holder.warmGroups();
 
         // Attach the row's listeners. This must happen on every bind: unWire() above cleared them,
         // and bind() no longer gets the GroupAdapter callback that used to call this.

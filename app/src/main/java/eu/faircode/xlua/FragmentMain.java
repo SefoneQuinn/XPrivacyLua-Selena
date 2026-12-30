@@ -67,6 +67,7 @@ import eu.faircode.xlua.ui.interfaces.ILoader;
 
 import eu.faircode.xlua.utilities.UiUtil;
 import eu.faircode.xlua.x.Str;
+import eu.faircode.xlua.x.runtime.XAndroidPrompt;
 import eu.faircode.xlua.x.data.PrefManager;
 import eu.faircode.xlua.x.data.utils.ListUtil;
 import eu.faircode.xlua.x.ui.adapters.hooks.elements.XHook;
@@ -86,7 +87,8 @@ public class FragmentMain extends Fragment implements ILoader {
     private Spinner spGroup;
     private ArrayAdapter<XUiGroup> spAdapter;
     private Button btnRestrict;
-    private TextView tvRestrict;
+    /** The pill's wording: "Runtime | Restrict" in the app list, the Restrict button inside a group. */
+    private TextView tvRuntimeLabel;
     private Group grpApplication;
     private SwipeRefreshLayout swipeRefresh;
     private AdapterApp rvAdapter;
@@ -105,8 +107,17 @@ public class FragmentMain extends Fragment implements ILoader {
 
         pbApplication = main.findViewById(R.id.pbApplication);
         btnRestrict = main.findViewById(R.id.btnRestrict);
-        tvRestrict = main.findViewById(R.id.tvRestrict);
         grpApplication = main.findViewById(R.id.grpApplication);
+
+        // Long press the Runtime | Restrict wording to fire a test prompt. Prompts normally only
+        // appear when a hooked app trips an in-scope hook, which makes them awkward to try out.
+        tvRuntimeLabel = main.findViewById(R.id.tvRuntimeLabel);
+        if (tvRuntimeLabel != null) {
+            tvRuntimeLabel.setOnLongClickListener(v -> {
+                XAndroidPrompt.selfTest(requireContext());
+                return true;
+            });
+        }
 
         int colorAccent = XUtil.resolveColor(requireContext(), R.attr.colorAccent);
 
@@ -143,11 +154,19 @@ public class FragmentMain extends Fragment implements ILoader {
 
         ViewCompat.setOnApplyWindowInsetsListener(main, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            boolean floating = ActivityMain.isFloatingUi();
+
+            // The activity already decided the header geometry and applied it; re-deriving it here
+            // from a second reading (insets may be dispatched again, or the pref may not resolve
+            // the same way) is what could shift the list by a whole status-bar worth of space.
+            // Use what was applied, and only fall back to the raw inset when nothing is published.
+            final boolean floating = ActivityMain.isFloatingUi()
+                    && ActivityMain.getHeaderFloating();
+            final int appliedInset = ActivityMain.getHeaderTopInset();
+            final int topInset = appliedInset > 0 ? appliedInset : bars.top;
 
             // the new UI starts the list at the very top of the screen, so the status bar
             // height is part of the offset there; classical already starts below the bar
-            int headerTop = floating ? bars.top : 0;
+            int headerTop = floating ? topInset : 0;
             int filterTop = headerTop + (floating ? pillRow : 0) + gap;
             int listTop = filterTop + filterPill + gap;
             int listBottom = bars.bottom;
@@ -174,6 +193,9 @@ public class FragmentMain extends Fragment implements ILoader {
 
             return insets;
         });
+
+        // the activity may not have applied its header yet when the fragment view is built
+        main.post(() -> ViewCompat.requestApplyInsets(main));
 
         //new FastScrollerBuilder(rvApplication).useMd2Style().build();
 
@@ -225,10 +247,11 @@ public class FragmentMain extends Fragment implements ILoader {
                     if(DebugUtil.isDebug()) Log.i(TAG, "Select group=" + group);
                 }
 
-                tvRestrict.setVisibility(group == null ? View.VISIBLE : View.GONE);
-                btnRestrict.setVisibility(group == null ? View.INVISIBLE : View.VISIBLE);
+                applyHeaderLabel(group);
             }
         });
+
+        applyHeaderLabel(null);
 
         btnRestrict.setOnClickListener(view -> {
             XUiGroup selected = (XUiGroup) spGroup.getSelectedItem();
@@ -239,6 +262,24 @@ public class FragmentMain extends Fragment implements ILoader {
         });
 
         return main;
+    }
+
+    /**
+     * One label at a time. The app list names both columns in the pill ("Runtime | Restrict"); inside
+     * a group the only thing to act on is Restrict, and that is the button. Before this the old
+     * Restrict label and the Runtime | Restrict label were pinned to the same corner and drew on top
+     * of each other, which is what read as Restrict over Restrict.
+     */
+    private void applyHeaderLabel(String group) {
+        try {
+            if (tvRuntimeLabel != null)
+                tvRuntimeLabel.setVisibility(group == null ? View.VISIBLE : View.GONE);
+
+            if (btnRestrict != null)
+                btnRestrict.setVisibility(group == null ? View.INVISIBLE : View.VISIBLE);
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to set the header label, Error=" + e);
+        }
     }
 
     @Override
@@ -324,8 +365,7 @@ public class FragmentMain extends Fragment implements ILoader {
                 //If a actual group is selected then show the restrict button
                 XUiGroup selected = (XUiGroup) spGroup.getSelectedItem();
                 String group = (selected == null ? null : selected.name);
-                tvRestrict.setVisibility(group == null ? View.VISIBLE : View.GONE);
-                btnRestrict.setVisibility(group == null ? View.INVISIBLE : View.VISIBLE);
+                applyHeaderLabel(group);
 
                 /*rvAdapter.setEx(getContext(), data.collection, data.hooks, data.apps, () -> {
                     swipeRefresh.setRefreshing(false);
@@ -336,8 +376,7 @@ public class FragmentMain extends Fragment implements ILoader {
                     //If a actual group is selected then show the restrict button
                     XUiGroup selected = (XUiGroup) spGroup.getSelectedItem();
                     String group = (selected == null ? null : selected.name);
-                    tvRestrict.setVisibility(group == null ? View.VISIBLE : View.GONE);
-                    btnRestrict.setVisibility(group == null ? View.INVISIBLE : View.VISIBLE);
+                    applyHeaderLabel(group);
                 });*/
             } else {
                 Log.e(TAG, Log.getStackTraceString(data.exception));

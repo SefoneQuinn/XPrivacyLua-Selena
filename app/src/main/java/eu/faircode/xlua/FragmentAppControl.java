@@ -22,6 +22,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -29,6 +30,10 @@ import eu.faircode.xlua.api.xlua.XLuaCall;
 import eu.faircode.xlua.logger.XLog;
 import eu.faircode.xlua.ui.HookGroup;
 import eu.faircode.xlua.ui.dialogs.NoGroupsDialog;
+import eu.faircode.xlua.api.hook.XLuaHook;
+import eu.faircode.xlua.x.runtime.XAndroidPrompt;
+import eu.faircode.xlua.x.runtime.XPromptStore;
+import eu.faircode.xlua.x.ui.widgets.XRadioView;
 import eu.faircode.xlua.ui.interfaces.ILoader;
 import eu.faircode.xlua.ui.ViewFloatingAction;
 import eu.faircode.xlua.utilities.UiUtil;
@@ -36,6 +41,7 @@ import eu.faircode.xlua.utilities.UiUtil;
 public class FragmentAppControl extends ViewFloatingAction implements ILoader {
     private AdapterGroupHooks rvAdapter;
     private TextView tvGroupsCount;
+    private XRadioView cbAllHooks, cbAllNotify;
 
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         final View main = inflater.inflate(R.layout.hookrecyclerview, container, false);
@@ -67,12 +73,104 @@ public class FragmentAppControl extends ViewFloatingAction implements ILoader {
         rvList.setLayoutManager(llm);
         rvAdapter = new AdapterGroupHooks(this);
         rvList.setAdapter(rvAdapter);
+
+        // The whole app in one tap, above the list: every hook, and every Runtime Selection flag.
+        // The group bars below do the same thing for one group at a time.
+        cbAllHooks = main.findViewById(R.id.cbAllHooks);
+        cbAllNotify = main.findViewById(R.id.cbAllNotify);
+        if (cbAllHooks != null)
+            cbAllHooks.watch((button, checked) -> setAllHooks(checked));
+        if (cbAllNotify != null)
+            cbAllNotify.watch((button, checked) -> setAllRuntime(checked));
+        rvAdapter.setStateListener(this::applyAllState);
         loadData();
         return main;
     }
 
 
     public void filter(String query) { if (rvAdapter != null) rvAdapter.getFilter().filter(query); }
+
+    /** Hook, for the whole app: assign or unassign every group of it. */
+    private void setAllHooks(boolean assign) {
+        if (rvAdapter == null || getContext() == null)
+            return;
+
+        XLog.i("App Control: All Hooks assign=" + assign);
+        List<HookGroup> groups = rvAdapter.groups();
+        for (int i = 0; i < groups.size(); i++)
+            groups.get(i).sendAll(getContext(), i, assign, null);
+
+        if (getView() != null)
+            getView().postDelayed(this::applyAllState, 400);
+    }
+
+    /** Runtime Selection, for the whole app: every hook asks, or none of them do. */
+    private void setAllRuntime(boolean on) {
+        final AppGeneric application = getApplication();
+        if (application == null || getContext() == null || rvAdapter == null)
+            return;
+
+        XLog.i("App Control: All Runtime Selection on=" + on);
+
+        List<HookGroup> groups = rvAdapter.groups();
+        List<String> ids = new ArrayList<>();
+        for (HookGroup group : groups) {
+            if (on && !group.hasAssigned())
+                group.sendAll(getContext(), 0, true, null);
+
+            for (XLuaHook hook : group.getHooks())
+                if (hook != null && hook.getObjectId() != null)
+                    ids.add(hook.getObjectId());
+
+            XPromptStore.setGroup(getContext(), application.getUid(), group.name,
+                    on ? XAndroidPrompt.ASK : XPromptStore.OFF);
+        }
+
+        XPromptStore.setAllIds(getContext(), application.getUid(), ids,
+                on ? XAndroidPrompt.ASK : XPromptStore.OFF);
+
+        rvAdapter.notifyDataSetChanged();
+        if (getView() != null)
+            getView().postDelayed(this::applyAllState, 400);
+    }
+
+    /** Paints the two app level circles from the groups: on when something is, accent when all is. */
+    private void applyAllState() {
+        if (rvAdapter == null || getView() == null)
+            return;
+
+        List<HookGroup> groups = rvAdapter.groups();
+        boolean anyAssigned = false, allAssigned = !groups.isEmpty();
+        int asking = 0, hookCount = 0;
+
+        AppGeneric application = getApplication();
+        Context context = getContext();
+        for (HookGroup group : groups) {
+            if (group.hasAssigned()) anyAssigned = true;
+            else allAssigned = false;
+
+            int groupAsking = 0;
+            boolean groupFlag = application != null && context != null &&
+                    XPromptStore.getGroup(context, application.getUid(), group.name) != XPromptStore.OFF;
+
+            if (application != null && context != null)
+                for (XLuaHook hook : group.getHooks())
+                    if (hook != null && XPromptStore.get(context, application.getUid(),
+                            hook.getObjectId()) != XPromptStore.OFF)
+                        groupAsking++;
+
+            if (groupFlag && groupAsking == 0)
+                groupAsking = group.hooksSize();
+
+            asking += groupAsking;
+            hookCount += group.hooksSize();
+        }
+
+        if (cbAllHooks != null)
+            cbAllHooks.applyState(anyAssigned, allAssigned);
+        if (cbAllNotify != null)
+            cbAllNotify.applyState(asking > 0, hookCount > 0 && asking >= hookCount);
+    }
 
     @Override
     public FragmentManager getManager() {  return getFragmentManager(); }
@@ -107,6 +205,7 @@ public class FragmentAppControl extends ViewFloatingAction implements ILoader {
                     UiUtil.initTheme(getActivity(), data.theme);
                     rvAdapter.set(data.groups);
                     tvGroupsCount.setText(new StringBuilder().append(" - ").append(data.groups.size()));
+                    applyAllState();
                     if(data.groups == null || data.groups.isEmpty()) {
                         XLog.e("Groups for App Control is Zero or Null");
                         new NoGroupsDialog()

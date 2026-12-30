@@ -28,6 +28,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
@@ -80,6 +81,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 
+import eu.faircode.xlua.DebugUtil;
 import eu.faircode.xlua.api.XResult;
 import eu.faircode.xlua.api.hook.XLuaHook;
 import eu.faircode.xlua.api.xlua.call.CleanHooksCommand;
@@ -119,6 +121,8 @@ import eu.faircode.xlua.x.xlua.settings.data.XScript;
 
 public class ActivityMain extends ActivityBase {
     private final static String TAG = LibUtil.generateTag(ActivityMain.class);
+    /** The permission dialog is asked for once per run, not once per tap. */
+    private boolean askedNotifications = false;
 
 
     private FragmentMain fragmentMain = null;
@@ -213,6 +217,11 @@ public class ActivityMain extends ActivityBase {
             }
         });
 
+        // A notification setting switched on before the manifest carried POST_NOTIFICATIONS would
+        // still be silently dead: ask once here, and let the answer stand for the whole run.
+        if (GetSettingExCommand.notifyOnNewApps(this) || isNotifyOnUse(this))
+            ensureNotificationPermission();
+
         boolean notifyNew = GetSettingExCommand.notifyOnNewApps(this);
         boolean restrictNew = GetSettingExCommand.restrictNewApps(this);
         boolean isVerbose = GetSettingExCommand.getVerboseLogs(this);
@@ -228,6 +237,9 @@ public class ActivityMain extends ActivityBase {
             drawerArray.add(new DrawerItem(this, R.string.menu_notify_new, notifyNew, new DrawerItem.IListener() {
                 @Override
                 public void onClick(DrawerItem item) {
+                    if (item.isChecked())
+                        ensureNotificationPermission();
+
                     handleCodeToSnack(PutSettingExCommand.putNotifyNewApps(ActivityMain.this, item.isChecked()), getString(R.string.result_prefix_notify) + "=" + item.isChecked());
                     drawerArray.notifyDataSetChanged();
                 }
@@ -244,6 +256,36 @@ public class ActivityMain extends ActivityBase {
             }));*/
 
 
+        // Notify on use: one line per hooked function, Restricted / Spoofed / Crash
+        drawerArray.add(new DrawerItem(this, R.string.menu_notify_use, isNotifyOnUse(this), new DrawerItem.IListener() {
+            @Override
+            public void onClick(DrawerItem item) {
+                if (item.isChecked())
+                    ensureNotificationPermission();
+
+                handleCodeToSnack(PutSettingExCommand.putNotifyOnUse(ActivityMain.this, item.isChecked()),
+                        getString(R.string.result_prefix_notify) + "=" + item.isChecked());
+                drawerArray.notifyDataSetChanged();
+            }
+        }));
+
+        // Notify on crash: the Crash part of the line above, on its own. A crash is the one outcome
+        // that means the hook itself is broken, so it has to be reportable without turning on a
+        // notification for every call an app makes. Both switches can be on; the crash is not lost
+        // when this one is off, because notify on use already covers it.
+        if (!XposedUtil.isVirtualXposed())
+            drawerArray.add(new DrawerItem(this, R.string.menu_notify_crash, isNotifyOnCrash(this), new DrawerItem.IListener() {
+                @Override
+                public void onClick(DrawerItem item) {
+                    if (item.isChecked())
+                        ensureNotificationPermission();
+
+                    handleCodeToSnack(PutSettingExCommand.putNotifyOnCrash(ActivityMain.this, item.isChecked()),
+                            getString(R.string.result_prefix_notify) + "=" + item.isChecked());
+                    drawerArray.notifyDataSetChanged();
+                }
+            }));
+
         drawerArray.add(new DrawerItem(this, R.string.menu_floating_ui, isFloatingUi(), new DrawerItem.IListener() {
             @Override
             public void onClick(DrawerItem item) {
@@ -253,36 +295,16 @@ public class ActivityMain extends ActivityBase {
             }
         }));
 
-        drawerArray.add(new DrawerItem(this, R.string.menu_readme, new DrawerItem.IListener() {
-            @Override
-            public void onClick(DrawerItem item) {
-                Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/0bbedCode/XPL-EX"));
-                if (browse.resolveActivity(getPackageManager()) == null)
-                    Snackbar.make(findViewById(android.R.id.content), getString(R.string.msg_no_browser), Snackbar.LENGTH_LONG).show();
-                else
-                    startActivity(browse);
-            }
-        }));
+        // The readme and FAQ entries only ever opened someone else's repository, so they are gone;
+        // the in-app help (the ? in the toolbar) is what is left to explain the app.
 
-        drawerArray.add(new DrawerItem(this, R.string.menu_faq, new DrawerItem.IListener() {
-            @Override
-            public void onClick(DrawerItem item) {
-                Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/0bbedCode/XPL-EX/blob/master/FAQ.md"));
-                if (browse.resolveActivity(getPackageManager()) == null)
-                    Snackbar.make(findViewById(android.R.id.content), getString(R.string.msg_no_browser), Snackbar.LENGTH_LONG).show();
-                else
-                    startActivity(browse);
-            }
-        }));
-
+        // Donations are not accepted. The entry stays so the answer can be read, and the link is kept
+        // here, switched off and empty: re-enabling it is filling DONATE_URL and flipping the flag,
+        // not putting the drawer back together. See handleDonate().
         drawerArray.add(new DrawerItem(this, R.string.menu_donate, new DrawerItem.IListener() {
             @Override
             public void onClick(DrawerItem item) {
-                Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/0bbedCode/XPL-EX/?tab=readme-ov-file#donations"));
-                if (browse.resolveActivity(getPackageManager()) == null)
-                    Snackbar.make(findViewById(android.R.id.content), getString(R.string.msg_no_browser), Snackbar.LENGTH_LONG).show();
-                else
-                    startActivity(browse);
+                handleDonate();
             }
         }));
 
@@ -712,6 +734,97 @@ public class ActivityMain extends ActivityBase {
 
     // ---------------------------------------------------------------- header mode
 
+    private static final int REQ_NOTIFICATIONS = 0x4E4F;
+
+    /**
+     * Android 13 and later drop a notification that was never permitted, and say nothing about it -
+     * which reads as "the feature does not work". Ask when a notification setting is switched on, and
+     * once at start-up for a setting that was already on before the manifest carried the permission.
+     */
+    private void ensureNotificationPermission() {
+        try {
+            if (Build.VERSION.SDK_INT < 33)
+                return;
+
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED)
+                return;
+
+            if (askedNotifications)
+                return;
+
+            askedNotifications = true;
+            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIFICATIONS);
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to ask for the notification permission, Error=" + e);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        try {
+            if (requestCode != REQ_NOTIFICATIONS)
+                return;
+
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!granted)
+                Toast.makeText(this, R.string.msg_notifications_denied, Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to read the notification permission answer, Error=" + e);
+        }
+    }
+
+    /** Donations are declined: no link is stored and this stays false. */
+    private static final boolean DONATE_LINK_ENABLED = false;
+    private static final String DONATE_URL = "";
+
+    /**
+     * One tap on Donate. If a maintainer ever wants the link back, DONATE_URL + DONATE_LINK_ENABLED
+     * are the only two things to change; anything else - no link, no browser, a dead activity - falls
+     * through to the answer instead of throwing at the user.
+     */
+    private void handleDonate() {
+        try {
+            if (DONATE_LINK_ENABLED && !Str.isEmpty(DONATE_URL)) {
+                Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL));
+                if (browse.resolveActivity(getPackageManager()) != null) {
+                    startActivity(browse);
+                    return;
+                }
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to open the donation link, Error=" + e);
+        }
+
+        try {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.menu_donate)
+                    .setMessage(R.string.msg_donation_declined)
+                    .setPositiveButton(R.string.option_ok, null)
+                    .show();
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to show the donation answer, Error=" + e);
+        }
+    }
+
+    public static boolean isNotifyOnUse(Context context) {
+        try {
+            return GetSettingExCommand.notifyOnUse(context);
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to read the notify on use setting, Error=" + e);
+            return false;
+        }
+    }
+
+    public static boolean isNotifyOnCrash(Context context) {
+        try {
+            return GetSettingExCommand.notifyOnCrash(context);
+        } catch (Throwable e) {
+            Log.w(TAG, "Failed to read the notify on crash setting, Error=" + e);
+            return false;
+        }
+    }
+
     public static boolean isFloatingUi() {
         return PrefManager.getBoolean(manager, PREF_FLOATING_UI, true);
     }
@@ -775,6 +888,19 @@ public class ActivityMain extends ActivityBase {
         applyHeaderMode();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        // Idempotent: recompute the header from the stored inset (never from what is on screen),
+        // then ask for a fresh dispatch. This re-seats the pills after a reset, a rotation or a
+        // return from another activity instead of leaving whatever the last window left behind.
+        applyHeaderMode();
+        View container = findViewById(R.id.main_container);
+        if (container != null)
+            ViewCompat.requestApplyInsets(container);
+    }
+
     private void openDrawer() {
         if (drawerLayout != null)
             drawerLayout.openDrawer(GravityCompat.START);
@@ -809,20 +935,88 @@ public class ActivityMain extends ActivityBase {
     private int statusInset = 0;
 
     /**
+     * The geometry that was actually applied to the header, published for the fragment so it does
+     * not have to re-derive it. Both screens reading the same numbers is what keeps the list from
+     * being offset twice - a mode/inset disagreement is exactly how a "big empty band at the top"
+     * happens after a reset.
+     */
+    private static volatile int headerTopInset = -1;
+    private static volatile boolean headerFloating = true;
+
+    /** status bar height the header was actually laid out with (-1 = not applied yet) */
+    public static int getHeaderTopInset() {
+        return headerTopInset;
+    }
+
+    /** UI type the header was actually laid out with */
+    public static boolean getHeaderFloating() {
+        return headerFloating;
+    }
+
+    /**
+     * How much space the header really needs above itself.
+     *
+     * Two things are measured instead of assumed:
+     *  - if the window content already starts below the status bar, that offset is subtracted, so
+     *    the strip is never reserved twice (the "big band at the top" case);
+     *  - the result is capped at 56 dp, so no framework value can ever push the pills an inch down.
+     */
+    private int measureStatusInset(View container, Insets bars) {
+        int reported = bars == null ? statusInset : bars.top;
+
+        int alreadyOffset = 0;
+        if (container != null) {
+            try {
+                int[] loc = new int[2];
+                container.getLocationOnScreen(loc);
+                alreadyOffset = loc[1];
+            } catch (Throwable ignored) {
+            }
+        }
+
+        int inset = reported - Math.max(0, alreadyOffset);
+        if (inset < 0)
+            inset = 0;
+
+        final int max = dp(this, 56);
+        if (inset > max)
+            inset = max;
+
+        if (inset != reported)
+            Log.i(TAG, "Header inset adjusted: reported=" + reported + " offset=" + alreadyOffset + " used=" + inset);
+
+        return inset;
+    }
+
+    /** Only used when there is no measurement yet: keep the value sane, never invent one. */
+    private int sanitStatusInset(int inset) {
+        if (inset < 0)
+            return 0;
+
+        final int max = dp(this, 56);
+        return Math.min(inset, max);
+    }
+
+    /**
      * Both headers grow by the status bar height, so what they paint also covers the status bar:
      * in the classical UI the bar's grey-purple runs up into it, in the new UI the pills stay
      * below it and the list fade shows through behind it.
      */
     private void applyHeaderInsets() {
         final int padH = dp(this, 8);
-        final int height = statusInset + dp(this, 52);
+        final int inset = sanitStatusInset(statusInset);
+        final int height = inset + dp(this, 52);
+        headerTopInset = inset;
+        headerFloating = isFloatingUi();
+        Log.i(TAG, "Header: floating=" + headerFloating + " inset=" + inset + " height=" + height
+                + " (pills=" + dp(this, 52) + ")");
 
         View pills = findViewById(R.id.llPills);
         if (pills != null) {
             ViewGroup.LayoutParams lp = pills.getLayoutParams();
             lp.height = height;
             pills.setLayoutParams(lp);
-            pills.setPadding(padH, statusInset, padH, 0);
+            pills.setPadding(padH, inset, padH, 0);
         }
 
         View bar = findViewById(R.id.llBar);
@@ -830,7 +1024,7 @@ public class ActivityMain extends ActivityBase {
             ViewGroup.LayoutParams lp = bar.getLayoutParams();
             lp.height = height;
             bar.setLayoutParams(lp);
-            bar.setPadding(dp(this, 4), statusInset, dp(this, 4), 0);
+            bar.setPadding(dp(this, 4), inset, dp(this, 4), 0);
         }
 
         // classical: light icons over the grey-purple bar. new UI: dark icons over the light fade,
@@ -850,7 +1044,7 @@ public class ActivityMain extends ActivityBase {
     private void applyContentPadding() {
         View content = findViewById(R.id.content_frame);
         if (content != null)
-            content.setPadding(0, isFloatingUi() ? 0 : statusInset + dp(this, 52), 0, 0);
+            content.setPadding(0, isFloatingUi() ? 0 : sanitStatusInset(statusInset) + dp(this, 52), 0, 0);
     }
 
     private void captureInsets() {
@@ -860,7 +1054,9 @@ public class ActivityMain extends ActivityBase {
 
         ViewCompat.setOnApplyWindowInsetsListener(container, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            statusInset = bars.top;
+            statusInset = measureStatusInset(container, bars);
+            Log.i(TAG, "Insets: top=" + bars.top + " bottom=" + bars.bottom + " left=" + bars.left
+                    + " right=" + bars.right + " -> headerInset=" + statusInset);
 
             View overlay = findViewById(R.id.llTopOverlay);
             if (overlay != null)
