@@ -137,12 +137,12 @@ Modifying your Router Firmware use of course [OpenWRT](https://openwrt.org/)<br>
 
 Demo/Pictures
 ------------
-<img src="https://github.com/user-attachments/assets/52bf2d05-05ae-42a7-aa41-be357c6e88b5" width="311" height="640">
-<img src="https://github.com/user-attachments/assets/8478024d-52a1-42da-aed4-c0d7ce2062bf" width="1080" height="2400">
-<img src="https://github.com/user-attachments/assets/7b3ffbb2-e881-4497-a883-b3be38a37e9f" width="1080" height="2400">
-<img src="https://github.com/user-attachments/assets/c4f7580b-d183-4baf-96e0-fc1ed5877b69" width="311" height="640">
-<img src="https://github.com/user-attachments/assets/06553558-1a92-4db2-b9ea-04fbeab48c7b" width="311" height="640">
-<img src="https://github.com/user-attachments/assets/e20caed3-87cc-4fb6-b65d-0656c9714321" width="311" height="640">
+<img width="2160" height="4800" alt="1000662232" src="https://github.com/user-attachments/assets/ac59b85f-a250-45dc-a89b-94594ea4cb15" />
+<img width="2160" height="4800" alt="1000662230" src="https://github.com/user-attachments/assets/8f0f7ac5-f7f6-48ab-9c06-d174479a96da" />
+<img width="2160" height="4800" alt="1000662232" src="https://github.com/user-attachments/assets/dfe0aef1-ed82-4db2-ad6e-af89a64247a1" />
+<img width="2160" height="4800" alt="1000662235" src="https://github.com/user-attachments/assets/00c234ac-57b3-47ac-bfae-8b25d81d4f18" />
+<img width="2160" height="4800" alt="1000662231" src="https://github.com/user-attachments/assets/46855913-02f9-472e-8f79-7abf80ed77aa" />
+
 
 
 Donations
