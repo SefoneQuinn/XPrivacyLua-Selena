@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Filled information disc - the replacement for the old "?" that sat beside every hook group.
+
+    Traced from the artwork that was supplied: a filled disc with the "i" knocked out, so the letter
+    shows whatever is behind it and the icon works on any surface. The inner shapes are wound against
+    the disc (non-zero fill), which is what makes them holes on every API the app supports - an
+    even-odd fill would quietly turn into a solid disc on older ones.
+
+    Geometry is in a 24 unit grid with a 3 unit inset, and the drawable is 16dp: that is exactly the
+    size of the 24px drawable-hdpi PNG it replaces (24px / 1.5 = 16dp, 18px of artwork = 12dp), so the
+    row does not shift. Being a vector it is no longer upscaled on a modern screen.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,12 A9,9 0 1 1 21,12 A9,9 0 1 1 3,12 Z M12,7.1 A1.1,1.1 0 0 0 12,9.3 A1.1,1.1 0 0 0 12,7.1 Z M10.9,15.79 A1.1,1.1 0 0 0 13.1,15.79 L13.1,11.17 A1.1,1.1 0 0 0 10.9,11.17 Z" />
+</vector>
