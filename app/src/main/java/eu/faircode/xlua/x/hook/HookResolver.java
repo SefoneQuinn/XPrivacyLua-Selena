@@ -231,7 +231,8 @@ public class HookResolver {
                                         hook.getObjectId()));
                         }
                     }catch (Exception e) {
-                        Log.e(TAG, "Error Parsing Clazz: " + clazzName + " For Hook: " + Str.ensureNoDoubleNewLines(Str.toStringOrNull(hook)));
+                        if(DebugUtil.isDebug())
+                            Log.d(TAG, "Skipping Clazz, Not Present: " + clazzName + " For Hook: " + Str.ensureNoDoubleNewLines(Str.toStringOrNull(hook)));
                     }
                 }
             }

@@ -212,7 +212,7 @@ public class HookResolverUtils {
 
             return Class.forName(name, false, loader);
         }catch (Exception e) {
-            Log.e(TAG, "Error Resolving Class, Name=" + name + " Error=" + e);
+            Log.d(TAG, "Class Not Present, Name=" + name + " Error=" + e);
             return null;
             //Maybe late loading ?
         }

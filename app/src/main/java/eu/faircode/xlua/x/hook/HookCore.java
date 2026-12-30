@@ -32,8 +32,11 @@ import eu.faircode.xlua.logger.XReport;
 import eu.faircode.xlua.x.Str;
 import eu.faircode.xlua.x.hook.filter.HookRepository;
 import eu.faircode.xlua.x.hook.inlined.HashMapHooks;
+import eu.faircode.xlua.x.hook.inlined.WindowManagerHooks;
 import eu.faircode.xlua.x.hook.inlined.UpTimeHooks;
 import eu.faircode.xlua.x.runtime.HiddenApi;
+import eu.faircode.xlua.x.runtime.XAndroidPrompt;
+import eu.faircode.xlua.x.runtime.XHookNotify;
 import eu.faircode.xlua.x.runtime.RuntimeUtils;
 import eu.faircode.xlua.x.runtime.reflect.DynamicField;
 import eu.faircode.xlua.x.runtime.reflect.ReflectUtil;
@@ -45,6 +48,15 @@ import eu.faircode.xlua.x.xlua.hook.PackageHookContext;
 public class HookCore {
     private static final String TAG = LibUtil.generateTag(HookCore.class);
 
+
+    /** Did the script say it spoofed/restricted this call? Lua hooks return true, old, new when they did. */
+    private static boolean applied(Varargs result) {
+        try {
+            return result != null && result.narg() > 0 && result.arg1().toboolean();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
 
     public static void initHooks(final XC_LoadPackage.LoadPackageParam loadParam, int uid, final Context context) {
         try {
@@ -146,10 +158,43 @@ public class HookCore {
                                             }
                                         }
 
+                                        //Runtime Selection: opt in, per app + hook. Additive only - when the
+                                        //option is off this is one cached read and the framework behaves as it
+                                        //always has. When the user allows, the real value is handed over by
+                                        //skipping the script, and nothing is reported as restricted because
+                                        //nothing was restricted.
+                                        int runtimeSelection = XAndroidPrompt.decide(context, app.uid, app.packageName, hook.getGroup(), hook.getObjectId(), function);
+                                        if (runtimeSelection != XAndroidPrompt.RUN_SCRIPT) {
+                                            // the app list keeps the call but hands back a filtered result
+                                            if (runtimeSelection == XAndroidPrompt.SKIP_AND_FILTER && param != null) {
+                                                Object reported = param.getResult();
+                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.uid, hook.getGroup());
+                                                if (filtered != reported)
+                                                    param.setResult(filtered);
+                                            }
+
+                                            if (DebugUtil.isDebug())
+                                                Log.d(TAG, Str.fm("Runtime Selection handed over the Real Value, decision=%s Pkg=%s Group=%s Hook=%s Function=%s",
+                                                        runtimeSelection, app.packageName, hook.getGroup(), hook.getObjectId(), function));
+                                            return;
+                                        }
+
                                         Varargs result = luaMember.invoke();
                                         //Log.d(TAG, "Result=" + Str.toStringOrNull(result));
                                         XReport.usage(hook, result, run, function, context);
+
+                                        // Notify on use: one line per hooked function, own thread, and
+                                        // nothing at all when the setting is off
+                                        XHookNotify.report(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function,
+                                                param == null ? null : param.getResult(), applied(result), false);
                                     }catch (Exception ex) {
+                                        // The crash carries what was thrown: a notification that only
+                                        // says "Crash" leaves nothing to act on.
+                                        XHookNotify.report(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function, null, false, true,
+                                                XHookNotify.describe(ex));
+
                                         synchronized (threadGlobals) {
                                             threadGlobals.remove(Thread.currentThread());
                                         }
@@ -189,7 +234,18 @@ public class HookCore {
 
                             Varargs result = luaField.invoke();
                             XReport.usage(hook, result, run, XReport.FUNCTION_AFTER, context);
+
+                            // Notify on use covers the field hooks too: same app, same question. A field
+                            // hook has no XParam, so the field value it produced is the result.
+                            XHookNotify.report(context, app.packageName, app.uid,
+                                    hook.getObjectId(), XReport.FUNCTION_AFTER, result, applied(result), false);
                         }catch (Exception e) {
+                            // A field hook that throws is a crash like any other, and it used to be
+                            // the one lane that never told anyone but the log file.
+                            XHookNotify.report(context, app.packageName, app.uid,
+                                    hook.getObjectId(), XReport.FUNCTION_AFTER, null, false, true,
+                                    XHookNotify.describe(e));
+
                             XReport.fieldException(context, e, hook, hf.field);
                             Log.e(TAG, "Failed to Invoke Field Hook: " + Str.toStringOrNull(definition) + " Hook:" + hook.getObjectId() + " Error=" + e);
                         }
@@ -202,8 +258,20 @@ public class HookCore {
                                 continue;
                             }
 
-                            if (HashMapHooks.attach(hook, member, app) || UpTimeHooks.attach(hook, member)) {
+                            // WindowManager's blocking has to be typed and has to stop a void method:
+                            // that is the inlined lane's job, not the script's (see WindowManagerHooks)
+                            if (HashMapHooks.attach(hook, member, app)
+                                    || WindowManagerHooks.attach(hook, member, app)
+                                    || UpTimeHooks.attach(hook, member)) {
                                 Log.i(TAG, "Inlined Deployed [" + hook.getObjectId() + "]");
+                                continue;
+                            }
+
+                            if(java.lang.reflect.Modifier.isAbstract(member.getModifiers())) {
+                                // PackageManager.getPackageInfo(VersionedPackage, int) and friends are
+                                // abstract here: the body lives in the concrete subclass. Handing an
+                                // abstract Member to the framework throws, so skip it quietly.
+                                Log.d(TAG, "Skipping Abstract Member, Hook a Concrete Override: " + member + " Hook=" + hook.getObjectId());
                                 continue;
                             }
 
@@ -256,9 +324,38 @@ public class HookCore {
                                             }
                                         }
 
+                                        //Runtime Selection: opt in, per app + hook. Additive only - when the
+                                        //option is off this is one cached read and the framework behaves as it
+                                        //always has. When the user allows, the real value is handed over by
+                                        //skipping the script, and nothing is reported as restricted because
+                                        //nothing was restricted.
+                                        int runtimeSelection = XAndroidPrompt.decide(context, app.uid, app.packageName, hook.getGroup(), hook.getObjectId(), function);
+                                        if (runtimeSelection != XAndroidPrompt.RUN_SCRIPT) {
+                                            // the app list keeps the call but hands back a filtered result
+                                            if (runtimeSelection == XAndroidPrompt.SKIP_AND_FILTER && param != null) {
+                                                Object reported = param.getResult();
+                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.uid, hook.getGroup());
+                                                if (filtered != reported)
+                                                    param.setResult(filtered);
+                                            }
+
+                                            if (DebugUtil.isDebug())
+                                                Log.d(TAG, Str.fm("Runtime Selection handed over the Real Value, decision=%s Pkg=%s Group=%s Hook=%s Function=%s",
+                                                        runtimeSelection, app.packageName, hook.getGroup(), hook.getObjectId(), function));
+                                            return;
+                                        }
+
                                         Varargs result = luaMember.invoke();
                                         XReport.usage(hook, result, run, function, context);
+
+                                        XHookNotify.report(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function,
+                                                param == null ? null : param.getResult(), applied(result), false);
                                     }catch (Exception ex) {
+                                        XHookNotify.report(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function, null, false, true,
+                                                XHookNotify.describe(ex));
+
                                         synchronized (threadGlobals) { threadGlobals.remove(Thread.currentThread()); }
                                         XReport.memberException(context, ex, hook, definition.member, function, param);
                                         Log.e(TAG, "Failed Invoking the Hook: " + Str.toStringOrNull(definition) + " Hook:" + hook.getObjectId() + " Error=" + ex + " Stack=" + RuntimeUtils.getStackTraceSafeString(ex));
