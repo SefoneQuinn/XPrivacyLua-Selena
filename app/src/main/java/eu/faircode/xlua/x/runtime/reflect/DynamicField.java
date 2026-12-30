@@ -35,6 +35,12 @@ public class DynamicField {
 
     public DynamicField bindInstance(Object instance) { this.mInstance = instance; return this; }
     public DynamicField setAccessible(boolean accessible) {
+        // no field means there is nothing to open: this is a probe that returned "absent", not a fault
+        if(mField == null) {
+            Log.d(TAG, "Skipping Accessibility, no field was found to open");
+            return this;
+        }
+
         try {
             mField.setAccessible(accessible);
             return this;

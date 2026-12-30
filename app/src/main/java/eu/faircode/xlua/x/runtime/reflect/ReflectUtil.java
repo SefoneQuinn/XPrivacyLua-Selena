@@ -473,7 +473,9 @@ public class ReflectUtil {
 
                 return field;
             }catch (Exception ee) {
-                Log.e(TAG, "[tryGetField] Failed to Get Field: " + fieldName + " Set Accessible: " + setAccessible + " Error: " + ee.getMessage());
+                // Absence is normal: callers that need a fallback use useFieldValueOrDefault*, and a
+                // field can legitimately not exist on this API level. Error level was pure noise.
+                Log.d(TAG, "[tryGetField] Failed to Get Field: " + fieldName + " Set Accessible: " + setAccessible + " Error: " + ee.getMessage());
                 return null;
             }
         }
