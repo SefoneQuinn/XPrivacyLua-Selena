@@ -1,0 +1,61 @@
+[
+  {
+    "builtin": true,
+    "collection": "PrivacyEx",
+    "group": "Use.Overlay",
+    "name": "Overlay/WindowManagerImpl/addView",
+    "author": "OBC",
+    "className": "android.view.WindowManagerImpl",
+    "methodName": "addView",
+    "parameterTypes": [ "android.view.View", "android.view.ViewGroup$LayoutParams" ],
+    "minSdk": 4,
+    "maxSdk": 999,
+    "version": 1,
+    "description": "Blocks this app from opening a window that draws over other apps (system alert, system overlay, application overlay). Ordinary windows, dialogs and popups are not affected.",
+    "enabled": true,
+    "optional": true,
+    "usage": true,
+    "notify": false,
+    "luaScript": "@overlay_window"
+  },
+
+  {
+    "builtin": true,
+    "collection": "PrivacyEx",
+    "group": "Use.Overlay",
+    "name": "Overlay/WindowManagerImpl/updateViewLayout",
+    "author": "OBC",
+    "className": "android.view.WindowManagerImpl",
+    "methodName": "updateViewLayout",
+    "parameterTypes": [ "android.view.View", "android.view.ViewGroup$LayoutParams" ],
+    "minSdk": 4,
+    "maxSdk": 999,
+    "version": 1,
+    "description": "Blocks retyping an existing window into an overlay. Without this an app could open an ordinary window and turn it into one that draws over other apps afterwards.",
+    "enabled": true,
+    "optional": true,
+    "usage": true,
+    "notify": false,
+    "luaScript": "@overlay_window"
+  },
+
+  {
+    "builtin": true,
+    "collection": "PrivacyEx",
+    "group": "Use.Overlay",
+    "name": "Overlay/WindowManagerImpl/removeView",
+    "author": "OBC",
+    "className": "android.view.WindowManagerImpl",
+    "methodName": "removeView",
+    "parameterTypes": [ "android.view.View" ],
+    "minSdk": 4,
+    "maxSdk": 999,
+    "version": 1,
+    "description": "Listed so the group shows the whole surface. Never blocks: removing a window is how an app cleans up after itself.",
+    "enabled": true,
+    "optional": true,
+    "usage": true,
+    "notify": false,
+    "luaScript": "@overlay_window"
+  }
+] 
