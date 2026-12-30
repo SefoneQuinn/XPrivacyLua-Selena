@@ -794,6 +794,14 @@ public class RandomizersCache {
                                     throw new Exception("Object Value is not Instance of Class<?>");
 
                                 Class<?> classType = (Class<?>) value;
+                                // A stub that does not implement IRandomizer is not a randomizer;
+                                // casting it threw ClassCastException on every package load.
+                                if(!IRandomizer.class.isAssignableFrom(classType)) {
+                                    if(DebugUtil.isDebug())
+                                        Log.d(TAG, "Skipping Non Randomizer Type: " + classType.getName());
+                                    continue;
+                                }
+
                                 IRandomizer randomizer = (IRandomizer) classType.newInstance();
 
                                 for(String setting : randomizer.getSettings())
