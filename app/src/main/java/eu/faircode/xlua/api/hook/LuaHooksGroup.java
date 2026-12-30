@@ -71,6 +71,8 @@ public class LuaHooksGroup {
     }
 
     public boolean allAssigned() {
-        return (assigned == hooks.size());
+        // >= and not ==: an over-count used to keep the box grey forever, and that is the one
+        // failure that survived a restart
+        return (hooks.size() > 0 && assigned >= hooks.size());
     }
 }
