@@ -43,7 +43,7 @@ Installation / Requirements
 
 LSPosed/Vector: please make sure that any app you want to restrict is [in the 'scope'](https://github.com/LSPosed/LSPosed/wiki/How-to-use-it#install--activate-modules) of LSposed.
 <br><br>
-Targeted APIs: 30,31,32,33,34,35,36
+Targeted SDKs: 30,31,32,33,34,35,36
 <details>
 
 <summary style="font-size: 54px;"> Click here to See the Identifier Coverage</summary>
