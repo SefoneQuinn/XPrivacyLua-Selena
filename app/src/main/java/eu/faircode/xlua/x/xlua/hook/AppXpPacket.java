@@ -60,17 +60,36 @@ public class AppXpPacket implements IParcelType, IJsonType, Parcelable, IAssignL
     public boolean hasAssignment(AssignmentPacket assignment) { return assignmentIndex(assignment) > -1; }
 
     public void addAssignment(AssignmentPacket assignment) {
-        if(assignment != null)
+        // One entry per hook. Arming the same app twice (All Runtime Selection, then All Hook, then a
+        // group) used to append a second copy of every assignment; clearing removed one copy per tap,
+        // so the circle stayed on and it took three taps to turn an app off.
+        if(assignment == null || assignment.hook == null)
+            return;
+
+        if(assignmentIndex(assignment) < 0)
             assignments.add(assignment);
     }
 
     public void addAllAssignments(List<AssignmentPacket> assignments) {
         if(!ListUtil.isValid(assignments))
-            ListUtil.addAll(this.assignments, assignments);
+            for (AssignmentPacket assignment : assignments)
+                addAssignment(assignment);
     }
 
     public void removeAssignment(AssignmentPacket assignment) {
-        ListUtil.removeAt(assignments, assignmentIndex(assignment));
+        // Every copy, not the first one: a tree that already carries duplicates from an older build
+        // has to be able to clear them in a single tap. Bounded, because the loop condition is a
+        // comparison and a list that refuses to shrink must not turn a tap into a hang.
+        for (int guard = 0; guard < 64; guard++) {
+            int index = assignmentIndex(assignment);
+            if (index < 0)
+                return;
+
+            int before = assignments.size();
+            ListUtil.removeAt(assignments, index);
+            if (assignments.size() == before)
+                return;
+        }
     }
 
     public int assignmentIndex(AssignmentPacket assignment) { return ListUtil.indexOf(assignments, assignment, (a, b) -> a.hook.equals(b.hook)); }
@@ -223,6 +242,14 @@ public class AppXpPacket implements IParcelType, IJsonType, Parcelable, IAssignL
     public void setAssigned(Context context, String group, boolean assign) {
         if(onAssign != null)
             onAssign.setAssigned(context, group, assign);
+    }
+
+    @Override
+    public void setAssigned(Context context, String group, boolean assign, IAssignListener.Done done) {
+        if (onAssign != null)
+            onAssign.setAssigned(context, group, assign, done);
+        else if (done != null)
+            done.done(false);
     }
 
     @Override

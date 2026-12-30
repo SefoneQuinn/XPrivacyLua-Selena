@@ -79,7 +79,10 @@ public class AssignmentApi {
                }
             }
 
-            if(!packet.isAction(ActionFlag.DELETE)) {
+            // The 'groups' table does not exist in every database version: deleting from it then
+            // throws once per group, which is ~50 exceptions and 100 log lines per assignment (and
+            // measurable stutter). The first failure marks it as absent for the rest of the process.
+            if(!packet.isAction(ActionFlag.DELETE) && !groupsTableMissing) {
                 for(String group : groups) {
                     SQLSnake snake = SQLSnake.create()
                             .whereIdentity(packet.getUserId(true), packet.getCategory())
@@ -89,8 +92,11 @@ public class AssignmentApi {
                     if(DebugUtil.isDebug())
                         Log.d(TAG, Str.fm("Deleting Group from Table, Group=%s  Category=%s", group, packet.getCategory()));
 
-                    if(!database.delete(GroupPacket.TABLE_NAME, snake.getWhereClause(), snake.getWhereArgs()))
-                        Log.e(TAG, "Failed to Delete Group! " + group);
+                    if(!database.delete(GroupPacket.TABLE_NAME, snake.getWhereClause(), snake.getWhereArgs())) {
+                        groupsTableMissing = true;
+                        Log.w(TAG, "Group table is unavailable here - resetting group state skipped (at " + group + ")");
+                        break;
+                    }
                 }
             }
 
@@ -109,6 +115,9 @@ public class AssignmentApi {
             database.endTransaction(true, false);
         }
     }
+
+    /** true once a delete from the 'groups' table has failed, so we stop asking for every group */
+    private static volatile boolean groupsTableMissing = false;
 
     public static AssignmentPacket getAssignment(SQLDatabase db, int userId, String category, String hookId) {
         return SQLSnake.create(db, AssignmentPacket.TABLE_NAME)
