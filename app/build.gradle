@@ -39,8 +39,10 @@ android {
         applicationId "eu.faircode.xlua"
         minSdk 23
         targetSdk 34
-        versionCode 157
-        versionName "1.5.7"
+        // Release 1.6.0. The version code stays above the 1620xx debug line so this APK installs
+        // over 1.6.2.67 as an upgrade instead of being refused as a downgrade.
+        versionCode 162068
+        versionName "1.6.0"
         archivesBaseName = "XPL-EX-v$versionName-$versionCode"
     }
 
