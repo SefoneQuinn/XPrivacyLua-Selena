@@ -102,7 +102,8 @@ Targeted APIs:
     - STAT (Shell & Apis)
     - File (Android & Java NIO)
 - Sensors (Hide)
-    - For more Control please Refer to use [Sensor Disabler](https://github.com/wardellbagby/sensor-disabler)
+    - To Remove any mentions of Sensors with not even hardware Identifiers of Vendor ID, Or Sensor ID, Prefer to use [Zygisk Null](https://github.com/SefoneQuinn/ZygiskNull)
+- @Legacy Mention [Sensor Disabler](https://github.com/wardellbagby/sensor-disabler)
 - UUID Named Files with UUIDs
 - Charging Cycles
 - Boot Count
