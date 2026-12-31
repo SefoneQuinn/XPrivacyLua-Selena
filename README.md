@@ -10,7 +10,7 @@ Privacy Provider Framework For Android 6.0 and above. <br>
 
 XPL-EX-Selena
 ------------
-XPL-EX-Selena (XPrivacy Lua EX Selena) based on fork of XPL-EX which is a fork of original (XPrivacy Lua) by M66B will prevent most if not all Installed Applications on your Device from tracking and or Identifying you. You have the ability to Define your hook, Hook Definitions onto Applications and utilizing LUA Scripts to define the behaviour of the Hook allowing you to have Full Control over your Applications. Powwered by the Community it will forever remain Full Open Source (FOSS), Never bundled with Trackers, Analytics, or Advertisements lastly never ever needing to connect or to communicate to any Server.<br><br>
+XPL-EX-Selena (XPrivacy Lua EX Selena) based on fork of XPL-EX which is a fork of original (XPrivacy Lua) by M66B will prevent most if not all Installed Applications on your Device from tracking and or Identifying you. You have the ability to Define your hook, Hook Definitions onto Applications and utilizing LUA Scripts to define the behaviour of the Hook allowing you to have Full Control over your Applications. **Powered by the Community it will forever remain Full Open Source (FOSS)**, Never bundled with Trackers, Analytics, or Advertisements lastly never ever needing to connect or to communicate to any Server.<br><br>
 
 When Comparing with GrapheneOS like Projects, XPL-EX will give you more Anti Tracking Abilities. Say bye bye to Data Brokers, buying and Selling of useful user Data in their activities.
 > Running such Tracking Applications Such as  [Fingerprint Pro](https://play.google.com/store/apps/details?id=com.fingerprintjs.android.fpjs_pro_demo&hl=en_US) will have a very high success Rate at tracking users on GOS and compared to other Solutions as well. XPL-EX was the first too achieve a Visitor Never Found result from FingerprintPro ensuring you are not to be tracked.
@@ -21,7 +21,7 @@ When Comparing with GrapheneOS like Projects, XPL-EX will give you more Anti Tra
 
 <br>
 
-Motivation
+💓 Motivation
 ------------
 
 <details>
@@ -30,7 +30,7 @@ Motivation
 </details>
 
 <br><br>
-Installation / Requirements
+⬇️ Installation
 ------------
 
 * Install [Magisk](https://www.xda-developers.com/how-to-install-magisk/) [Legacy]
@@ -46,7 +46,7 @@ LSPosed/Vector: please make sure that any app you want to restrict is [in the 's
 Targeted SDKs: 30,31,32,33,34,35,36
 <details>
 
-<summary style="font-size: 54px;"> Click here to See the Identifier Coverage</summary>
+<summary style="font-size: 54px;"> 🔧Click here to See the Identifier Coverage</summary>
 
 <br><br>These are the list of SOME of the Data that is and can be Spoofed via XPL-EX. Within each Item being Spoofed will also tell you at what Level the Hooks are at.<br>
 
@@ -135,7 +135,7 @@ Modifying your Router Firmware use of course [OpenWRT](https://openwrt.org/)<br>
 <br><br><br>
 
 
-Demo/Pictures
+🖼️Screenshots
 ------------
 <img width="2160" height="4800" alt="1000662232" src="https://github.com/user-attachments/assets/ac59b85f-a250-45dc-a89b-94594ea4cb15" />
 <img width="2160" height="4800" alt="1000662230" src="https://github.com/user-attachments/assets/8f0f7ac5-f7f6-48ab-9c06-d174479a96da" />
@@ -146,11 +146,11 @@ Demo/Pictures
 
 
 
-Donations
+💐 Donations
 ------------
 No Donations are Accepted, Kindly Contribute to the Project Maintainance by Making Pull Requests, etc, Your Contribution is Appreciated.
 
-Resources
+🧰 Resources
 ------------
 [Legacy FAQ HELP] <br>
 *FAQ, See [here](https://github.com/SefoneQuinn/XPL-EX-Selena/blob/master/FAQ.md) for a list of often asked questions. (XPrivacy-Lua)* 
@@ -164,7 +164,7 @@ Resources
 *Telegram, [Discussion Group] [Removed] 
 <br><br>
 
-Credits / Help
+💳 Credits / Help
 ------------
 [Original Dev] <br>
 *Original Dev [M66B](https://github.com/M66B)*
