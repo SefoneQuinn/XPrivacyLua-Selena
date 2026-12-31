@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same card, light theme. Backdrop and surface flip; the accents stay, because they are the app's
+     own "on" colours and the mockups' whole point is that Allow looks the same in both. -->
+<resources>
+    <color name="promptBackdrop">#A6FFF7F8</color>
+    <color name="promptCard">#FFFFFF</color>
+    <color name="promptCardEdge">#E4CDD4</color>
+    <color name="promptWell">#F2E4E8</color>
+    <color name="promptAccent">#3E9BD4</color>
+    <color name="promptAccentText">#FFFFFF</color>
+    <color name="promptDeny">#E0919D</color>
+    <color name="promptDenyText">#FFFFFF</color>
+    <color name="promptOutline">#C0A6AE</color>
+    <color name="promptTitle">#2A1820</color>
+    <color name="promptBody">#5A404A</color>
+    <color name="promptMuted">#8A6E78</color>
+</resources>
