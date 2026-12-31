@@ -38,6 +38,16 @@
             android:name="xposedscope"
             android:resource="@array/scopes" />
 
+          <!-- The Copy code action on a crash / network failure notification. Translucent and
+               noHistory: it copies and finishes, there is nothing to come back to. -->
+          <activity
+              android:name=".XCopyCodeActivity"
+              android:exported="false"
+              android:excludeFromRecents="true"
+              android:noHistory="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+
         <activity
             android:name=".ActivityMain"
             android:exported="true"
@@ -178,7 +188,7 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:launchMode="singleInstance"
-            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
+            android:theme="@style/XplPromptSheet" />
 
         <provider
             android:name=".VXP"
