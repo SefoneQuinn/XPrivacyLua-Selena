@@ -119,7 +119,12 @@
 
     </androidx.cardview.widget.CardView>
 
-    <!-- Refresh drag down -->
+    <!--
+        The list runs under the pill, exactly as the app list does: rows scroll beneath it and the two
+        fades soften the edges. The old 30 dp strip with a list-divider background and "Groups - 12"
+        printed on it is gone; the same two TextViews live inside the pill now, so nothing that reads
+        them had to change.
+    -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefreshAppControl"
         android:layout_width="0dp"
@@ -127,14 +132,13 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/dividerAppControl">
-        <!-- app:layout_constraintTop_toBottomOf="@id/btnRestrict"> -->
+        app:layout_constraintTop_toBottomOf="@+id/cvAppInfoAppControl">
 
-        <!-- we should be able to remove this ? mayybee we do need just not in ref of adapter app -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvAppControl"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingTop="0dp"
             android:scrollbarStyle="outsideOverlay"
@@ -142,36 +146,65 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+    <!-- Top fade: from the app card down past the pill. Its colour comes from the theme at runtime. -->
     <View
-        android:id="@+id/dividerAppControl"
-        android:layout_width="match_parent"
-        android:layout_height="30dp"
-        android:layout_marginTop="21dp"
-        android:background="?android:attr/listDivider"
-        app:layout_constraintTop_toBottomOf="@+id/cvAppInfoAppControl"
-        tools:layout_editor_absoluteX="1dp" />
-
-    <TextView
-        android:id="@+id/tvGroupCountAppControl"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text=" - 0000000"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@+id/swipeRefreshAppControl"
-        app:layout_constraintStart_toEndOf="@+id/textView"
-        app:layout_constraintTop_toTopOf="@+id/dividerAppControl" />
-
-    <TextView
-        android:id="@+id/textView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:text="@string/title_groups"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@+id/swipeRefreshAppControl"
+        android:id="@+id/fadeTopAppControl"
+        android:layout_width="0dp"
+        android:layout_height="96dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/dividerAppControl" />
+        app:layout_constraintTop_toBottomOf="@+id/cvAppInfoAppControl" />
+
+    <!-- The title, floating as a pill over the first rows: the app list's filter pill, one screen over. -->
+    <LinearLayout
+        android:id="@+id/pillGroupsAppControl"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:background="?attr/floatingPill"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/cvAppInfoAppControl">
+
+        <TextView
+            android:id="@+id/textView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/title_groups"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvGroupCountAppControl"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:alpha="0.65"
+            android:text="0"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp" />
+
+    </LinearLayout>
+
+    <!-- Bottom fade: the last rows dissolve instead of being cut off by the navigation bar. -->
+    <View
+        android:id="@+id/fadeBottomAppControl"
+        android:layout_width="0dp"
+        android:layout_height="28dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

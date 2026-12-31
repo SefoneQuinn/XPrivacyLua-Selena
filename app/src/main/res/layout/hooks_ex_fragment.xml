@@ -16,49 +16,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/flSettingsButtonThree"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:visibility="invisible"
-        android:focusable="true"
-        android:clickable="true"
-        app:layout_constraintBottom_toTopOf="@+id/flSettingsButtonTwo"
-        app:layout_constraintEnd_toEndOf="@+id/flSettingsButtonTwo"
-        app:layout_constraintStart_toStartOf="@+id/flSettingsButtonTwo"
-        app:srcCompat="@drawable/ic_add18" />
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/flSettingsButtonTwo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toTopOf="@+id/flSettingsButtonOne"
-        app:layout_constraintEnd_toEndOf="@+id/flSettingsButtonOne"
-        app:layout_constraintStart_toStartOf="@+id/flSettingsButtonOne"
-        app:srcCompat="@drawable/ic_file_import" />
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/flSettingsButtonOne"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="20dp"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:srcCompat="@drawable/ic_edit_button" />
-
-
-
-
-
-
-
     <!-- Refresh drag down -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefreshHookz"
@@ -85,4 +42,183 @@
             android:scrollbarStyle="outsideOverlay"
             android:scrollbars="none" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!--
+        The app list's shape, one screen over: the rows scroll under a floating pill and dissolve into
+        a fade at each edge. The pill holds the title and the count of hooks below it; both fades are
+        built from the theme at runtime (window background -> alpha 0), so day and night are right
+        without a second drawable, and the pill takes ?attr/floatingPill like the app list does.
+    -->
+    <View
+        android:id="@+id/fadeTopHooks"
+        android:layout_width="0dp"
+        android:layout_height="96dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/pillHooks"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:background="?attr/floatingPill"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <!-- No decor title bar on this screen any more, so the pill is the title bar: back on the
+             left, the name and the count in the middle, search on the right. -->
+        <ImageButton
+            android:id="@+id/btHooksBack"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/menu_back"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="?attr/floatingBackIcon" />
+
+        <TextView
+            android:id="@+id/tvHooksPillTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/menu_hooks"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvHooksCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:alpha="0.65"
+            android:text="0"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etHooksSearch"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/menu_search"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textColorHint="#80FFFFFF"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/btHooksHelp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="2dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/title_help"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_info_filled_black16"
+            android:tint="?android:attr/textColorPrimary" />
+
+        <ImageButton
+            android:id="@+id/btHooksSearch"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/menu_search"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="?attr/floatingSearchIcon" />
+
+    </LinearLayout>
+
+    <View
+        android:id="@+id/fadeBottomHooks"
+        android:layout_width="0dp"
+        android:layout_height="28dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/flSettingsButtonThree"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:visibility="invisible"
+        android:clickable="true"
+        android:focusable="true"
+        android:stateListAnimator="@null"
+        app:layout_constraintBottom_toTopOf="@+id/flSettingsButtonTwo"
+        app:layout_constraintEnd_toEndOf="@+id/flSettingsButtonTwo"
+        app:layout_constraintStart_toStartOf="@+id/flSettingsButtonTwo"
+        app:backgroundTint="?attr/floatingPillFill"
+        app:borderWidth="0dp"
+        app:elevation="0dp"
+        app:pressedTranslationZ="0dp"
+        app:tint="?android:attr/textColorPrimary"
+        app:srcCompat="@drawable/ic_add18" />
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/flSettingsButtonTwo"
+        android:stateListAnimator="@null"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toTopOf="@+id/flSettingsButtonOne"
+        app:layout_constraintEnd_toEndOf="@+id/flSettingsButtonOne"
+        app:layout_constraintStart_toStartOf="@+id/flSettingsButtonOne"
+        app:backgroundTint="?attr/floatingPillFill"
+        app:borderWidth="0dp"
+        app:elevation="0dp"
+        app:pressedTranslationZ="0dp"
+        app:tint="?android:attr/textColorPrimary"
+        app:srcCompat="@drawable/ic_file_import" />
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/flSettingsButtonOne"
+        android:stateListAnimator="@null"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="20dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:backgroundTint="?attr/floatingPillFill"
+        app:borderWidth="0dp"
+        app:elevation="0dp"
+        app:pressedTranslationZ="0dp"
+        app:tint="?android:attr/textColorPrimary"
+        app:srcCompat="@drawable/ic_edit_button" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>
