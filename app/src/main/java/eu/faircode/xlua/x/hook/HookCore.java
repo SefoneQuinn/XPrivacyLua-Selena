@@ -168,7 +168,7 @@ public class HookCore {
                                             // the app list keeps the call but hands back a filtered result
                                             if (runtimeSelection == XAndroidPrompt.SKIP_AND_FILTER && param != null) {
                                                 Object reported = param.getResult();
-                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.uid, hook.getGroup());
+                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.packageName, app.uid, hook.getGroup());
                                                 if (filtered != reported)
                                                     param.setResult(filtered);
                                             }
@@ -189,11 +189,11 @@ public class HookCore {
                                                 hook.getObjectId(), function,
                                                 param == null ? null : param.getResult(), applied(result), false);
                                     }catch (Exception ex) {
-                                        // The crash carries what was thrown: a notification that only
-                                        // says "Crash" leaves nothing to act on.
-                                        XHookNotify.report(context, app.packageName, app.uid,
-                                                hook.getObjectId(), function, null, false, true,
-                                                XHookNotify.describe(ex));
+                                        // The crash carries what was thrown, and its code: the same
+                                        // broken hook reports the same code every time, and it is
+                                        // delivered inline so a dying process does not take it along.
+                                        XHookNotify.reportCrash(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function, ex);
 
                                         synchronized (threadGlobals) {
                                             threadGlobals.remove(Thread.currentThread());
@@ -242,9 +242,8 @@ public class HookCore {
                         }catch (Exception e) {
                             // A field hook that throws is a crash like any other, and it used to be
                             // the one lane that never told anyone but the log file.
-                            XHookNotify.report(context, app.packageName, app.uid,
-                                    hook.getObjectId(), XReport.FUNCTION_AFTER, null, false, true,
-                                    XHookNotify.describe(e));
+                            XHookNotify.reportCrash(context, app.packageName, app.uid,
+                                    hook.getObjectId(), XReport.FUNCTION_AFTER, e);
 
                             XReport.fieldException(context, e, hook, hf.field);
                             Log.e(TAG, "Failed to Invoke Field Hook: " + Str.toStringOrNull(definition) + " Hook:" + hook.getObjectId() + " Error=" + e);
@@ -334,7 +333,7 @@ public class HookCore {
                                             // the app list keeps the call but hands back a filtered result
                                             if (runtimeSelection == XAndroidPrompt.SKIP_AND_FILTER && param != null) {
                                                 Object reported = param.getResult();
-                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.uid, hook.getGroup());
+                                                Object filtered = XAndroidPrompt.filterAppList(reported, app.packageName, app.uid, hook.getGroup());
                                                 if (filtered != reported)
                                                     param.setResult(filtered);
                                             }
@@ -352,9 +351,8 @@ public class HookCore {
                                                 hook.getObjectId(), function,
                                                 param == null ? null : param.getResult(), applied(result), false);
                                     }catch (Exception ex) {
-                                        XHookNotify.report(context, app.packageName, app.uid,
-                                                hook.getObjectId(), function, null, false, true,
-                                                XHookNotify.describe(ex));
+                                        XHookNotify.reportCrash(context, app.packageName, app.uid,
+                                                hook.getObjectId(), function, ex);
 
                                         synchronized (threadGlobals) { threadGlobals.remove(Thread.currentThread()); }
                                         XReport.memberException(context, ex, hook, definition.member, function, param);
