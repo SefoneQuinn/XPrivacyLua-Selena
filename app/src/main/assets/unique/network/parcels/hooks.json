@@ -529,5 +529,49 @@
     "notify": false,
     "luaScript": "@file_open_inet6",
     "settings": ["network.host.address.6.wlan0.local.link.perm", "network.host.address.6.wlan0.global.perm", "network.host.address.6.dummy0.local.link.perm", "network.parent.control.isp"]
-  }
+  },
+
+  {
+    "builtin": true,
+    "collection": "PrivacyEx",
+    "group": "Network.Information.Spoof",
+    "name": "BlockGuardOs.open/NetworkInterfaces/Route",
+    "author": "OBC",
+    "className": "libcore.io.BlockGuardOs",
+    "methodName": "open",
+    "parameterTypes": [ "java.lang.String", "int", "int" ],
+    "returnType": "java.io.FileDescriptor",
+    "minSdk": 1,
+    "maxSdk": 28,
+    "version": 1,
+    "description": "Rewrites /proc/net/route and /proc/net/fib_trie: the default route's gateway and the on-link subnet are the real network, and no Java hook ever saw these files. Android 10 closed them to apps, so this is installed on Android 9 and below only.",
+    "enabled": true,
+    "optional": true,
+    "usage": true,
+    "notify": false,
+    "luaScript": "@proc_net_route",
+    "settings": ["network.host.address"]
+  },
+
+    {
+      "builtin": true,
+      "collection": "PrivacyEx",
+      "group": "Network.Information.Spoof",
+      "name": "InetAddress.getLocalHost/Spoof",
+      "author": "OBC",
+      "className": "java.net.InetAddress",
+      "methodName": "getLocalHost",
+      "parameterTypes": [ ],
+      "returnType": "java.net.InetAddress",
+      "minSdk": 1,
+      "maxSdk": 999,
+      "version": 1,
+      "description": "Spoofs the address behind InetAddress.getLocalHost(). It is answered from the device hostname through getaddrinfo, not from the network interfaces, so every getifaddrs hook missed it, and on a dual stack network it returns the IPv6 address.",
+      "enabled": true,
+      "optional": true,
+      "usage": true,
+      "notify": false,
+      "luaScript": "@inet_address_local_host",
+      "settings": ["network.host.address"]
+    }
 ]
