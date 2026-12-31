@@ -31,6 +31,11 @@
 
     <attr name="uidChipBackground" format="reference" />
     <attr name="floatingPill" format="reference" />
+    <!-- the same surface as floatingPill, as a plain colour: a FloatingActionButton can only
+         take a tint, so this is what makes the pencil and its two options see-through like the
+         pill instead of solid accent -->
+    <attr name="floatingPillFill" format="color" />
+    <attr name="floatingBackIcon" format="reference" />
     <attr name="floatingMenuIcon" format="reference" />
     <attr name="floatingMoreIcon" format="reference" />
     <attr name="floatingSearchIcon" format="reference" />
@@ -100,6 +105,31 @@
         <item name="android:textColor">?android:attr/textColorPrimary</item>
     </style>
 
+    <!--
+        The Runtime Selection prompt: a bottom sheet, not a dialog box. Translucent window so the app
+        stays visible behind it, dimmed by the platform, no title bar, no window frame - the card is
+        built in XPromptActivity and carries its own 32dp top corners.
+    -->
+    <style name="XplPromptSheet" parent="Theme.AppCompat.DayNight.Dialog">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <!-- The scrim in the layout does the dimming, with alpha, so the app behind stays visible.
+             The window's own dim and its window animation are both off: the window dim stacked on top
+             of the scrim made the backdrop opaque again, and a window animation moved the scrim along
+             with the card. The card and the scrim are animated as views instead. -->
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+    </style>
+
+    <style name="XplPromptSheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/prompt_sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/prompt_sheet_out</item>
+    </style>
+
     <style name="XplDialogLight" parent="Theme.AppCompat.Light.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog_inset_light</item>
         <item name="android:windowMinWidthMajor">72%</item>
@@ -133,6 +163,8 @@
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="actionBarStyle">@style/XplActionBar</item>
         <item name="floatingPill">@drawable/bg_pill_light</item>
+        <item name="floatingPillFill">@color/lightColorFloatingPill</item>
+        <item name="floatingBackIcon">@drawable/ic_xpl_back_black</item>
         <item name="floatingMenuIcon">@drawable/ic_xpl_burger_black</item>
         <item name="floatingMoreIcon">@drawable/ic_xpl_more_black</item>
         <item name="floatingSearchIcon">@drawable/ic_xpl_search_black</item>
@@ -213,6 +245,8 @@
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="actionBarStyle">@style/XplActionBar.Dark</item>
         <item name="floatingPill">@drawable/bg_pill_dark</item>
+        <item name="floatingPillFill">@color/darkColorFloatingPill</item>
+        <item name="floatingBackIcon">@drawable/ic_xpl_back_white</item>
         <item name="floatingMenuIcon">@drawable/ic_xpl_burger_white</item>
         <item name="floatingMoreIcon">@drawable/ic_xpl_more_white</item>
         <item name="floatingSearchIcon">@drawable/ic_xpl_search_white</item>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The prompt card, straight out of the mockups (dark values). The night twin is in values-night. -->
+<resources>
+    <color name="promptBackdrop">#A6120A0E</color>
+    <color name="promptCard">#2A1820</color>
+    <color name="promptCardEdge">#6A4552</color>
+    <color name="promptWell">#4A2A36</color>
+    <color name="promptAccent">#8FD0F5</color>
+    <color name="promptAccentText">#14202A</color>
+    <color name="promptDeny">#F2B8C0</color>
+    <color name="promptDenyText">#3A1018</color>
+    <color name="promptOutline">#B99FA8</color>
+    <color name="promptTitle">#F7ECEF</color>
+    <color name="promptBody">#D8C2CA</color>
+    <color name="promptMuted">#C9B2BA</color>
+</resources>

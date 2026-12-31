@@ -733,6 +733,7 @@
 
 
     <string name="menu_search">Search</string>
+    <string name="menu_back">Back</string>
     <string name="menu_help">Help</string>
     <string name="menu_notify_new">Notify on new apps</string>
     <string name="menu_restrict_new">Restrict new apps</string>
@@ -1130,7 +1131,9 @@
     <string name="menu_notify_use_desc">A notification for every hooked function an app uses: Restricted, Spoofed or Crash</string>
     <string name="menu_notify_crash">Notify on crash</string>
     <string name="msg_donation_declined">Thank you for the Consideration 🙂, But I don\'t accept donations, If you want you can help me in Language Translation or UI Design or Code instead of Donation, Thank you again💐</string>
-    <string name="menu_notify_crash_desc">Only the Crash part: a notification when a hook throws, and nothing for Restricted or Spoofed. Works with Notify on hook use on or off.</string>
+    <string name="menu_notify_crash_desc">Only the Crash part: a notification when a hook throws, and nothing for Restricted or Spoofed. Works with Notify on hook use on or off. A crash now notifies either way: it means the hook is broken.</string>
+    <string name="copy_code_copied">Error code copied</string>
+    <string name="copy_code_failed">Could not copy the error code</string>
     <string name="log_type_all">All</string>
     <string name="log_type_crash">Crash</string>
     <string name="log_type_usage">Usage</string>
