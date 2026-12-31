@@ -1,11 +1,16 @@
 package eu.faircode.xlua.x.ui.activities;
 
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.Window;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.ActionBar;
+import androidx.core.view.WindowCompat;
 
 import eu.faircode.xlua.R;
 import eu.faircode.xlua.x.ui.dialogs.HelpDialog;
@@ -31,6 +36,29 @@ public class HooksExActivity extends ListBaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // The hook list is the page, exactly like the app list: no decor title bar, the rows start
+        // at the top of the screen, and the whole thing is drawn edge to edge. The floating pill in
+        // the fragment carries the name, the count, back and search instead.
+        try {
+            ActionBar actionBar = getSupportActionBar();
+            if (actionBar != null)
+                actionBar.hide();
+        } catch (Throwable ignored) { }
+
+        final Window window = getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+
+        // Both bars clear, so the list fade reaches the very top and the very bottom of the window
+        // instead of stopping at a coloured strip. The fragment insets its own pill and its own
+        // fades from these.
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+
         setContentView(R.layout.hooks_ex_activity);
         super.startFragmentTransaction(HooksExFragment.class, R.id.content_frame_hooks_ex, true);
     }
