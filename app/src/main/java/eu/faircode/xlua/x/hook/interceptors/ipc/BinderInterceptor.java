@@ -34,7 +34,8 @@ public class BinderInterceptor {
 
         if(!getResult) {
             if(!helper.hasData()) {
-                Log.w(TAG, "Data Parcel for IPC Call is Not Valid Size=" + helper.getDataSize() + " Name=" + helper.interfaceName);
+                if(DebugUtil.isDebug())
+                    Log.d(TAG, "Empty data parcel, nothing to rewrite: Size=" + helper.getDataSize() + " Name=" + helper.interfaceName);
                 return false;
             }
 
@@ -48,8 +49,13 @@ public class BinderInterceptor {
                 return false;
             }
 
+            // A void IPC reply is 4 bytes and a small one is 8: that is a normal, successfully written
+            // reply with nothing in it to rewrite, not a fault. Logging it at W made every process that
+            // touches IContentProvider or IPackageManager print a warning per call - 89 + 31 of them in
+            // one 3-minute capture - for the app behaving exactly as intended.
             if(!helper.hasReply()) {
-                Log.w(TAG, "Reply Parcel for IPC Call is Not Valid Size=" + helper.getReplySize() + " Name=" + helper.interfaceName);
+                if(DebugUtil.isDebug())
+                    Log.d(TAG, "Empty reply parcel, nothing to rewrite: Size=" + helper.getReplySize() + " Name=" + helper.interfaceName);
                 return false;
             }
         }
