@@ -83,7 +83,7 @@ public class Inet6AddressInfo implements IRandomizerOld {
         StringBuilder addressBuilder = new StringBuilder();
         if (isLinkLocal) {
             addressBuilder.append("fe80");
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 7; i++) {
                 addressBuilder.append(String.format("%04x", RandomGenerator.nextInt(65536)));
             }
         } else if (isUniqueLocal) {
@@ -101,10 +101,12 @@ public class Inet6AddressInfo implements IRandomizerOld {
             }
         }
 
-        if (!isTemporary && !isLinkLocal) {
-            // For non-temporary addresses, insert ff:fe in the middle
-            int insertIndex = 20;
-            addressBuilder.insert(insertIndex, "fffe");
+        if (!isTemporary && !isLinkLocal && addressBuilder.length() >= 24) {
+            // An EUI-64 has fffe in the middle of the interface identifier. This used to INSERT four
+            // characters into an already complete 32 character address and then truncate it back to
+            // 32, which pushed the last two bytes out: the fake was not a well formed address and the
+            // final group was garbage. Overwrite in place instead.
+            addressBuilder.replace(20, 24, "fffe");
         }
 
         // Ensure the address is exactly 32 characters long (128 bits)
