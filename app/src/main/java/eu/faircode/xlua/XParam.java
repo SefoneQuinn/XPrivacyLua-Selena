@@ -71,6 +71,8 @@ import eu.faircode.xlua.x.hook.interceptors.network.DhcpInfoInterceptor;
 import eu.faircode.xlua.x.hook.interceptors.network.LinkPropertiesInterceptor;
 import eu.faircode.xlua.x.hook.interceptors.network.NetworkInfoInterceptor;
 import eu.faircode.xlua.x.hook.interceptors.network.NetworkInterfaceInterceptor;
+import eu.faircode.xlua.x.hook.interceptors.network.ProcNetInterceptor;
+import eu.faircode.xlua.x.runtime.XHookNotify;
 import eu.faircode.xlua.x.hook.interceptors.network.WifiInfoInterceptor;
 import eu.faircode.xlua.random.randomizers.RandomMediaCodec;
 import eu.faircode.xlua.random.randomizers.RandomMediaCodecInfo;
@@ -609,6 +611,36 @@ public class XParam extends XParamExtra {
 
     @SuppressWarnings("unused")
     public boolean interceptWifiInfo(boolean isResult) { return WifiInfoInterceptor.intercept(this, isResult); }
+
+    /** InetAddress.getLocalHost(): answered from getaddrinfo, so no other network hook ever saw it. */
+    public java.net.InetAddress interceptLocalHost() { return NetworkInterfaceInterceptor.interceptLocalHost(this); }
+
+    @SuppressWarnings("unused")
+    public boolean interceptProcNetOpen() { return ProcNetInterceptor.interceptProcNetOpen(this); }
+
+    /**
+     * A hook that caught something and could not do its job: report it to the user, with a code.
+     *
+     * Every network interceptor here swallows its own exceptions - a hook must never break the app it
+     * is hooked into - and until now that was the end of it: the value went out real, the log had one
+     * line, and nothing told the user. Notify on use does not cover this, because the hook did not
+     * spoof or restrict anything; it failed.
+     *
+     * @param where what was being attempted, e.g. "NetworkInterfaceInterceptor.getifaddrs"
+     */
+    public void reportHookFailure(String where, Throwable e) {
+        try {
+            String at = Str.isEmpty(where) ? "unknown" : where;
+            String code = XHookNotify.errorCode(XHookNotify.area(at), e, at);
+            String detail = XHookNotify.describe(e);
+            if (Str.isEmpty(detail))
+                detail = at;
+
+            XHookNotify.reportFailure(getApplicationContext(), getPackageName(), getUid(), at, at, code, detail);
+        } catch (Throwable ignored) {
+            // reporting a failure must never become one
+        }
+    }
 
     @SuppressWarnings("unused")
     public int getFileDescriptorId(FileDescriptor fs) { return FileUtil.getDescriptorNumber(fs);  }

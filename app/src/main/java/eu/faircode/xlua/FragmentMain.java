@@ -186,8 +186,12 @@ public class FragmentMain extends Fragment implements ILoader {
             }
 
             if (fadeBottom != null) {
+                // The fade runs to the bottom edge of the window, UNDER the navigation bar, so the
+                // keys sit on the gradient instead of on a strip of their own. Its gradient keeps
+                // the 28dp it always had; the extra height is exactly the bar.
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fadeBottom.getLayoutParams();
-                lp.bottomMargin = listBottom;
+                lp.bottomMargin = 0;
+                lp.height = Math.round(28 * density) + bars.bottom;
                 fadeBottom.setLayoutParams(lp);
             }
 

@@ -58,6 +58,7 @@ public class FragmentAppControl extends ViewFloatingAction implements ILoader {
             @Override
             public void onRefresh() { loadData(); }
         });
+        // "Groups  ·  12", inside the pill that floats over the list
         tvGroupsCount = main.findViewById(R.id.tvGroupCountAppControl);
 
         //init RecyclerView
@@ -73,6 +74,23 @@ public class FragmentAppControl extends ViewFloatingAction implements ILoader {
         rvList.setLayoutManager(llm);
         rvAdapter = new AdapterGroupHooks(this);
         rvList.setAdapter(rvAdapter);
+
+        // Same shape as the app list: the rows scroll under the floating pill, the top fade softens
+        // them as they go under it and the bottom fade clears the navigation bar. Both fades are built
+        // from the theme at runtime (window background -> alpha 0), so day and night are both right
+        // without a second drawable, and the pill itself takes ?attr/floatingPill.
+        View fadeTop = main.findViewById(R.id.fadeTopAppControl);
+        View fadeBottom = main.findViewById(R.id.fadeBottomAppControl);
+        if (fadeTop != null)
+            fadeTop.setBackground(XUtil.createFade(requireContext(), true, 0));
+        if (fadeBottom != null)
+            fadeBottom.setBackground(XUtil.createFade(requireContext(), false, 0));
+
+        final float density = getResources().getDisplayMetrics().density;
+        final int pillRow = Math.round(44 * density) + Math.round(16 * density);   // pill + its two margins
+        rvList.setClipToPadding(false);
+        rvList.setPadding(rvList.getPaddingLeft(), pillRow, rvList.getPaddingRight(), rvList.getPaddingBottom());
+        swipeRefresh.setProgressViewOffset(false, pillRow, pillRow + Math.round(80 * density));
 
         // The whole app in one tap, above the list: every hook, and every Runtime Selection flag.
         // The group bars below do the same thing for one group at a time.
@@ -204,7 +222,7 @@ public class FragmentAppControl extends ViewFloatingAction implements ILoader {
                 if (data.exception == null) {
                     UiUtil.initTheme(getActivity(), data.theme);
                     rvAdapter.set(data.groups);
-                    tvGroupsCount.setText(new StringBuilder().append(" - ").append(data.groups.size()));
+                    tvGroupsCount.setText(new StringBuilder().append("\u00b7 ").append(data.groups.size()));
                     applyAllState();
                     if(data.groups == null || data.groups.isEmpty()) {
                         XLog.e("Groups for App Control is Zero or Null");

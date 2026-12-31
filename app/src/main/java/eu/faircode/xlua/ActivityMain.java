@@ -884,6 +884,14 @@ public class ActivityMain extends ActivityBase {
         if (Build.VERSION.SDK_INT >= 29)
             getWindow().setStatusBarContrastEnforced(false);
 
+        // Same for the navigation bar. It used to keep the theme's opaque colour, which is why the
+        // bottom fade appeared to stop ON TOP of it: the strip below the fade was the bar itself.
+        // Clear bar (and no contrast scrim) lets the list and its fade run to the bottom edge, with
+        // the keys floating over the gradient.
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29)
+            getWindow().setNavigationBarContrastEnforced(false);
+
         captureInsets();
         applyHeaderMode();
     }
