@@ -16,8 +16,13 @@ function after(h, param)
         param:putValue('hooked', true, this)
     end
 
-    local settings = this:getSettings()
-    if settings == nil then
+    -- A WebView is hooked from its constructor, and at that moment its provider - the object
+    -- behind getSettings() - can still be null. Calling through it raises a Java exception, and
+    -- inside LuaJ that is not a nil return but a VM error: it reached the user as
+    -- 'XL-HOOK-2AC8 ... NullPointerException: WebViewProvider.getSettings() on a null object
+    -- reference'. A protected call turns that into 'nothing to do here'.
+    local ok, settings = pcall(function() return this:getSettings() end)
+    if not ok or settings == nil then
         return false
     else
         -- "Stripe/v1 ".concat("AndroidBindings/20.25.5");
