@@ -139,9 +139,9 @@ Modifying your Router Firmware use of course [OpenWRT](https://openwrt.org/)<br>
 ------------
 <img width="2160" height="4800" alt="1000662232" src="https://github.com/user-attachments/assets/ac59b85f-a250-45dc-a89b-94594ea4cb15" />
 <img width="2160" height="4800" alt="1000662230" src="https://github.com/user-attachments/assets/8f0f7ac5-f7f6-48ab-9c06-d174479a96da" />
+<img width="2160" height="4800" alt="1000662623" src="https://github.com/user-attachments/assets/f33acba2-fa50-4743-aa40-aaa4b8e338b4" />
 <img width="2160" height="4800" alt="1000662233" src="https://github.com/user-attachments/assets/d4b13014-6a5d-4469-a1c8-3b9d62ec1a71" />
-
-<img width="2160" height="4800" alt="1000662235" src="https://github.com/user-attachments/assets/00c234ac-57b3-47ac-bfae-8b25d81d4f18" />
+<img width="2160" height="4800" alt="1000662624" src="https://github.com/user-attachments/assets/7b00dd4d-0a65-447a-8d85-86f039e9ed9b" />
 <img width="2160" height="4800" alt="1000662231" src="https://github.com/user-attachments/assets/46855913-02f9-472e-8f79-7abf80ed77aa" />
 
 
