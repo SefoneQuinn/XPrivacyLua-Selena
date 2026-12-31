@@ -1,6 +1,7 @@
 package eu.faircode.xlua.x.hook.interceptors.network;
 
 import android.net.LinkAddress;
+import android.net.IpPrefix;
 import android.net.LinkProperties;
 import android.net.RouteInfo;
 import android.text.TextUtils;
@@ -63,6 +64,131 @@ public class LinkPropertiesInterceptor {
 
     public static final DynamicField INET6_IP_ADDRESS_FIELD = new DynamicField("java.net.InetAddress$InetAddressHolder", "ipaddress")
             .setAccessible(true);
+
+
+    // ---- routes ---------------------------------------------------------------------------------
+    //
+    // mRoutes was never rewritten, so getRoutes() still handed back the real default gateway and, on
+    // an on-link route, the real subnet. For IPv4 that is the router; for IPv6 the on-link /64 is the
+    // subscriber prefix, which is the worst single value a device can leak. RouteInfo cannot be
+    // constructed - its constructor is hidden API - so the route objects are rewritten in place.
+
+    private static final DynamicField FIELD_ROUTE_DESTINATION =
+            new DynamicField(RouteInfo.class, "mDestination").setAccessible(true);
+
+    private static Inet4Address firstFake4(LinkProperties instance) {
+        for (LinkAddress linkAddress : instance.getLinkAddresses()) {
+            InetAddress address = linkAddress.getAddress();
+            if (address instanceof Inet4Address && !address.isLoopbackAddress())
+                return (Inet4Address) address;
+        }
+
+        return null;
+    }
+
+    private static Inet6Address firstFake6(LinkProperties instance) {
+        for (LinkAddress linkAddress : instance.getLinkAddresses()) {
+            InetAddress address = linkAddress.getAddress();
+            if (address instanceof Inet6Address && !address.isLoopbackAddress())
+                return (Inet6Address) address;
+        }
+
+        return null;
+    }
+
+    /** Same family and same fake subnet as the host address, ending in .1 / ::1. */
+    private static InetAddress fakeGateway(InetAddress real, Inet4Address fake4, Inet6Address fake6) {
+        try {
+            if (real instanceof Inet4Address && fake4 != null) {
+                byte[] bytes = fake4.getAddress().clone();
+                bytes[3] = 1;
+                return InetAddress.getByAddress(bytes);
+            }
+
+            if (real instanceof Inet6Address && fake6 != null) {
+                byte[] bytes = fake6.getAddress().clone();
+                if (real.isLinkLocalAddress()) {
+                    // gateways on a v6 LAN are link local: keep the scope bits, fake the rest
+                    bytes[0] = (byte) 0xfe;
+                    bytes[1] = (byte) 0x80;
+                    for (int i = 2; i < 15; i++)
+                        bytes[i] = 0;
+                }
+                bytes[15] = 1;
+                return InetAddress.getByAddress(bytes);
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to build a fake gateway, Error=" + e);
+        }
+
+        return null;
+    }
+
+    /** The on-link destination, moved to the fake subnet (/24 for v4, /64 for v6). */
+    private static IpPrefix fakePrefix(InetAddress real, Inet4Address fake4, Inet6Address fake6) {
+        try {
+            if (real instanceof Inet4Address && fake4 != null) {
+                byte[] bytes = fake4.getAddress().clone();
+                bytes[3] = 0;
+                return new IpPrefix(InetAddress.getByAddress(bytes), 24);
+            }
+
+            if (real instanceof Inet6Address && fake6 != null) {
+                byte[] bytes = fake6.getAddress().clone();
+                for (int i = 8; i < 16; i++)
+                    bytes[i] = 0;
+                return new IpPrefix(InetAddress.getByAddress(bytes), 64);
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to build a fake prefix, Error=" + e);
+        }
+
+        return null;
+    }
+
+    private static void spoofRoutes(XParam param, LinkProperties instance) {
+        List<RouteInfo> routes = instance.getRoutes();
+        if (routes.isEmpty())
+            return;
+
+        Inet4Address fake4 = firstFake4(instance);
+        Inet6Address fake6 = firstFake6(instance);
+        if (fake4 == null && fake6 == null)
+            return;
+
+        for (RouteInfo route : routes) {
+            try {
+                InetAddress realGateway = route.getGateway();
+                if (realGateway != null && !realGateway.isAnyLocalAddress()) {
+                    InetAddress fakeGateway = fakeGateway(realGateway, fake4, fake6);
+                    if (fakeGateway != null && !fakeGateway.equals(realGateway)) {
+                        GATEWAY_PAIRS.setValueInstance(route, fakeGateway);
+                        HAS_GATEWAY_PAIRS.setValueInstance(route, true);
+                        if (DebugUtil.isDebug())
+                            Log.d(TAG, "Route gateway spoofed, Old=" + realGateway.getHostAddress()
+                                    + " New=" + fakeGateway.getHostAddress());
+                    }
+                }
+
+                // a default destination (0.0.0.0/0, ::/0) says nothing about the device
+                if (!route.isDefaultRoute()) {
+                    IpPrefix destination = route.getDestination();
+                    InetAddress realDestination = destination == null ? null : destination.getAddress();
+                    IpPrefix fakeDestination = fakePrefix(realDestination, fake4, fake6);
+                    if (fakeDestination != null && FIELD_ROUTE_DESTINATION.trySetValueInstanceEx(route, fakeDestination)) {
+                        if (DebugUtil.isDebug())
+                            Log.d(TAG, "Route destination spoofed, Old=" + destination
+                                    + " New=" + fakeDestination);
+                    }
+                }
+            } catch (Throwable e) {
+                // one bad route must not cost the caller its LinkProperties - but the gateway it was
+                // carrying is the router, so it is not allowed to fail quietly either
+                Log.e(TAG, "Failed to spoof a route, Error=" + e);
+                param.reportHookFailure("LinkPropertiesInterceptor.route", e);
+            }
+        }
+    }
 
     public static boolean intercept(XParam param, boolean isResult) {
         try {
@@ -129,6 +255,7 @@ public class LinkPropertiesInterceptor {
                                             "New Address=" + fakeAddress);
                             }catch (Exception e) {
                                 Log.e(TAG, "Error Spoofing IPV6 Address on Network Interface [" + interfaceName + "] Error=" + e + " Stack=" + Log.getStackTraceString(e));
+                                param.reportHookFailure("LinkPropertiesInterceptor.linkAddress", e);
                             }
                         }
                         else {
@@ -256,11 +383,14 @@ public class LinkPropertiesInterceptor {
                 }
             }
 
+            spoofRoutes(param, instance);
+
             param.setLogNew(instance.toString());
             if(isResult) param.setResult(instance);
             return true;
         }catch (Throwable e) {
             Log.e(TAG, "Failed to Intercept LinkProperties, Error=" + e + " Stack=" + Log.getStackTraceString(e));
+            param.reportHookFailure("LinkPropertiesInterceptor.intercept", e);
             return false;
         }
     }

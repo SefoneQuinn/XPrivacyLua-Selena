@@ -118,6 +118,147 @@ public class NetworkInterfaceInterceptor {
     private static final byte[] DEFAULT_MAC_ADDRESS = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
 
+
+    // ---- the local address must not survive on any of these paths -------------------------------
+    //
+    // The IPv4 branches used to spoof only for the interface names "wlan0" and "dummy0". A ROM that
+    // names its Wi-Fi interface wlan1, swlan0 or eth0 therefore handed the real address straight to
+    // the app while every other value was fake - the exact "real IP among spoofed addresses" report.
+    // The address itself is the fact worth testing, so the name is only a hint now.
+
+    private static final String FAKE_NETMASK_V4 = "255.255.255.0";
+
+    /** Interfaces whose IPv4 address this process has already faked (ioctl replies have no address). */
+    private static final java.util.Set<String> FAKED_V4 =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+
+    private static boolean fakeInterface(String name, InetAddress address) {
+        if ("wlan0".equalsIgnoreCase(name) || "dummy0".equalsIgnoreCase(name))
+            return true;
+
+        return address != null && !address.isLoopbackAddress() && address.isSiteLocalAddress();
+    }
+
+    private static boolean fakeInterfaceOrKnown(String name) {
+        if ("wlan0".equalsIgnoreCase(name) || "dummy0".equalsIgnoreCase(name))
+            return true;
+
+        return name != null && FAKED_V4.contains(name.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** For the ioctl path, where the address has not been read yet. */
+    private static boolean fakeSiteLocalResult(XParam param) {
+        try {
+            Object res = param.getResult();
+            return res instanceof Inet4Address
+                    && !((InetAddress) res).isLoopbackAddress()
+                    && ((InetAddress) res).isSiteLocalAddress();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** The fake host is a /24, so its broadcast is .255 in the same /24 - it used to be "a.0.0.255". */
+    private static String broadcastOf(String fakeHost) {
+        String[] parts = fakeHost == null ? new String[0] : fakeHost.split("\\.");
+        return parts.length == 4 ? parts[0] + "." + parts[1] + "." + parts[2] + ".255" : null;
+    }
+
+    /** /64, to match the fake global address instead of leaving the real prefix length visible. */
+    private static InetAddress netmask6() {
+        try {
+            byte[] mask = new byte[16];
+            for (int i = 0; i < 8; i++)
+                mask[i] = (byte) 0xff;
+
+            return InetAddress.getByAddress(mask);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** IPv6Converter.toBytes throws on anything that is not an IPv6 address, including "192.168.1.5". */
+    private static byte[] toBytesOrNull(String address) {
+        try {
+            return IPv6Converter.toBytes(address);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /**
+     * InetAddress.getLocalHost(): libcore answers this from getaddrinfo, not from getifaddrs, so none
+     * of the hooks above ever saw it - and on a dual stack network it returns the IPv6 address. The
+     * answer is re-pointed at the same fake host address the rest of this file uses.
+     */
+    public static InetAddress interceptLocalHost(XParam param) {
+        try {
+            Object res = param.getResult();
+            if (!(res instanceof InetAddress))
+                return null;
+
+            InetAddress address = (InetAddress) res;
+            if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isMulticastAddress())
+                return null;
+
+            GroupedMap map = param.getGroupedMap(NetUtils.GROUP_NAME);
+            String name = NetUtils.ASSUMED_WIFI_NET_INF_NAME;
+            String original = address.getHostAddress();
+
+            if (address instanceof Inet4Address) {
+                String fake = map.getValueOrSetting(name, original, param, "network.host.address");
+                if (Str.isEmpty(fake) || fake.equalsIgnoreCase(original))
+                    return null;
+
+                FAKED_V4.add(name.toLowerCase(java.util.Locale.ROOT));
+                InetAddress fakeAddress = InetAddress.getByName(fake);
+                if (DebugUtil.isDebug())
+                    Log.d(TAG, "[LocalHost] Old=" + original + " New=" + fake);
+
+                return fakeAddress;
+            }
+
+            if (!(address instanceof Inet6Address))
+                return null;
+
+            Inet6AddressInfo info = new Inet6AddressInfo((Inet6Address) address);
+            // A global IPv6 address carries the /64 the provider handed to this line, so the whole
+            // address has to change, not just the interface id. Cached under its own key: the key that
+            // matches the interface name already holds the IPv4 fake. Answered once and then kept, so
+            // two calls in the same app agree - getValueOrDefault does not cache by itself.
+            String key6 = name + ".local.host.6";
+            String fake = map.getValueOrDefault(key6, null, (String) null);
+            if (Str.isEmpty(fake) || !fake.contains(":")) {
+                String configured = param.getSetting(address.isLinkLocalAddress()
+                        ? "network.host.address.6.wlan0.local.link.perm"
+                        : "network.host.address.6.wlan0.global.perm");
+
+                fake = Str.isEmpty(configured) || !configured.contains(":")
+                        ? info.generateRandomAddress()
+                        : configured;
+
+                if (!Str.isEmpty(fake))
+                    map.pushValue(NetUtils.GROUP_NAME, key6, fake);
+            }
+
+            if (Str.isEmpty(fake) || fake.equalsIgnoreCase(original))
+                return null;
+
+            byte[] bytes = toBytesOrNull(fake);
+            if (bytes == null || bytes.length != 16)
+                return null;
+
+            if (DebugUtil.isDebug())
+                Log.d(TAG, "[LocalHost] Old=" + original + " New=" + fake);
+
+            return InetAddress.getByAddress(bytes);
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to spoof InetAddress.getLocalHost, Error=" + e);
+            param.reportHookFailure("NetworkInterfaceInterceptor.getLocalHost", e);
+            return null;
+        }
+    }
+
     public static boolean interceptGetifaddrs(XParam param) {
         try {
             String M_TAG = "[IF_ADDRs] ";
@@ -159,21 +300,34 @@ public class NetworkInterfaceInterceptor {
                                 String ip6TAG = "XLua.IPV6";
 
                                 Inet6AddressInfo info = new Inet6AddressInfo((Inet6Address) address);
-                                String fakeAddress = map.getValueOrDefault(name, address.getHostAddress(), info.generateRandomAddress());
+                                // The IPv4 entry for an interface is listed before its IPv6 entries and
+                                // both used the interface name as the map key, so this branch read the
+                                // IPv4 fake back, handed "192.168.x.y" to IPv6Converter.toBytes, which
+                                // throws on it, and the catch below then threw away the whole entry: the
+                                // real IPv6 address reached the caller. IPv6 keeps its own key now, and
+                                // a value that is not an IPv6 address is generated again instead of used.
+                                String key6 = name + ".6";
+                                String fakeAddress = map.getValueOrDefault(
+                                        key6, address.getHostAddress(), info.generateRandomAddress(), true, true);
+                                if (fakeAddress == null || !fakeAddress.contains(":"))
+                                    fakeAddress = info.generateRandomAddress();
                                 //Log.d(ip6TAG, "[Old] IPV6 Info=" + address.toString() + " Host Address=" + address.getHostAddress() + " Host Name=" + address.getHostName() + " Fake Address=" + fakeAddress);
-                                Log.d(ip6TAG, "[Old] IPV6 Host Address=" + address.getHostAddress() + " Fake Address=" + fakeAddress);
+                                if (DebugUtil.isDebug())
+                                    Log.d(ip6TAG, "[Old] IPV6 Host Address=" + address.getHostAddress() + " Fake Address=" + fakeAddress);
 
-                                byte[] fakeBytes = IPv6Converter.toBytes(fakeAddress);
-                                byte[] realBytes = IPv6Converter.toBytes(address.getHostAddress());
+                                byte[] fakeBytes = toBytesOrNull(fakeAddress);
+                                byte[] realBytes = toBytesOrNull(address.getHostAddress());
 
                                 DynamicField holderField = new DynamicField(Inet6Address.class, "holder6")
                                         .setAccessible(true);
 
                                 //                                Log.d(ip6TAG, "[Old] IPV6 Info=" + address.toString() + " Host Address=" + address.getHostAddress() + " Host Name=" + address.getHostName());
                                 //Log.d(ip6TAG, "[Old] IPV6 Info=" + address.toString() + " Host Address=" + address.getHostAddress());
-                                Log.d(ip6TAG, "[Old] Host Address=" + address.getHostAddress());
+                                if (DebugUtil.isDebug())
+                                    Log.d(ip6TAG, "[Old] Host Address=" + address.getHostAddress());
 
-                                Log.d(ip6TAG, "[COMP] IPV6\n" +
+                                if (DebugUtil.isDebug())
+                                    Log.d(ip6TAG, "[COMP] IPV6\n" +
                                         "Old Address=" + address.getHostAddress() + "\n" +
                                         "New Address=" + fakeAddress + "\n" +
                                         "Old Bytes=" + Str.bytesToHex(address.getAddress()) + "\n" +
@@ -186,8 +340,18 @@ public class NetworkInterfaceInterceptor {
                                 //NetworkInterface scope_ifname;  // null
                                 //boolean scope_ifname_set; // false;
                                 Object holder = holderField.tryGetValueInstanceEx(address);
-                                if(holder == null) {
-                                    Log.d(ip6TAG, "[!] ERROR HOLDER IPV6 IS NULL!");
+                                Inet6Address replacedAddress = null;
+                                if(holder == null || fakeBytes == null) {
+                                    // no holder to write the bytes into, or a fake that cannot be turned
+                                    // into bytes: swap the address object itself instead of leaving the
+                                    // real address sitting in the list
+                                    try {
+                                        replacedAddress = (Inet6Address) Inet6Address.getByName(fakeAddress);
+                                        if (DebugUtil.isDebug())
+                                            Log.d(ip6TAG, "[!] NO HOLDER / NO BYTES, replaced the Inet6Address object with " + fakeAddress);
+                                    } catch (Throwable e) {
+                                        Log.d(ip6TAG, "[!] ERROR HOLDER IPV6 IS NULL! " + e);
+                                    }
                                 } else {
                                     DynamicField ipaddressField = new DynamicField(holder.getClass(), "ipaddress")
                                             .setAccessible(true);
@@ -204,7 +368,11 @@ public class NetworkInterfaceInterceptor {
                                 }
 
                                 //FIELD_IF_ADDRS_IFA_ADDR.trySetValueInstanceEx(ifAddress, Inet6Address.getByName(fakeAddress));
-                                FIELD_IF_ADDRS_IFA_ADDR.trySetValueInstanceEx(ifAddress, address);
+                                FIELD_IF_ADDRS_IFA_ADDR.trySetValueInstanceEx(
+                                        ifAddress, replacedAddress == null ? address : replacedAddress);
+                                InetAddress mask6 = netmask6();
+                                if (mask6 != null)
+                                    FIELD_IF_ADDRS_IFA_NETMASK.trySetValueInstanceEx(ifAddress, mask6);
                                 if (DebugUtil.isDebug())
                                     Log.d(TAG, M_TAG + "Replaced IPV6 From Interface [" + name + "]\n" +
                                             "Is Local Link=" + (info.isLinkLocal) + "\n" +
@@ -214,9 +382,11 @@ public class NetworkInterfaceInterceptor {
                                             "New Address=" + fakeAddress);
                             }catch (Exception e) {
                                 Log.e("XLua.IPV6", "Network Interface Error: " + e + " Stack=" + Log.getStackTraceString(e));
+                                // this one used to abort the whole entry and leave the real IPv6 address in place
+                                param.reportHookFailure("NetworkInterfaceInterceptor.getifaddrs.ipv6", e);
                             }
                         } else if (address instanceof Inet4Address) {
-                            if ("wlan0".equalsIgnoreCase(name) || "dummy0".equalsIgnoreCase(name)) {
+                            if (fakeInterface(name, address)) {
                                 if (!"127.0.0.1".equals(address.getHostAddress())) {
                                     String newAddress = map.getValueOrSetting(
                                             name,
@@ -225,8 +395,12 @@ public class NetworkInterfaceInterceptor {
                                             "network.host.address");
                                     if (newAddress != null) {
                                         FIELD_IF_ADDRS_IFA_ADDR.trySetValueInstanceEx(ifAddress, Inet4Address.getByName(newAddress));
-                                        String[] parts = newAddress.split("\\.");
-                                        FIELD_IF_ADDRS_IFA_BROADADDR.trySetValueInstanceEx(ifAddress, Inet4Address.getByName(parts[0] + ".0.0.255"));
+                                        String broadcast = broadcastOf(newAddress);
+                                        if (broadcast != null)
+                                            FIELD_IF_ADDRS_IFA_BROADADDR.trySetValueInstanceEx(ifAddress, Inet4Address.getByName(broadcast));
+                                        // the netmask used to be left real while the address was faked
+                                        FIELD_IF_ADDRS_IFA_NETMASK.trySetValueInstanceEx(ifAddress, Inet4Address.getByName(FAKE_NETMASK_V4));
+                                        FAKED_V4.add(name.toLowerCase(java.util.Locale.ROOT));
                                         if (DebugUtil.isDebug())
                                             Log.d(TAG, M_TAG + "Replaced [" + name + "] Interface IPV4 Address!\n" +
                                                     "Old Address=" + address.getHostAddress() + "\n" +
@@ -324,6 +498,7 @@ public class NetworkInterfaceInterceptor {
             return true;
         }catch (Throwable e) {
             Log.e(TAG, "Error Intercepting Array for GetIfAddrs: " + e.getMessage());
+            param.reportHookFailure("NetworkInterfaceInterceptor.getifaddrs", e);
             return false;
         }
     }
@@ -336,7 +511,7 @@ public class NetworkInterfaceInterceptor {
 
             int code = (int)param.getArgument(1);
             String interfaceName = (String)param.getArgument(2);
-            if("wlan0".equalsIgnoreCase(interfaceName) || "dummy0".equalsIgnoreCase(interfaceName)) {
+            if(fakeInterfaceOrKnown(interfaceName) || fakeSiteLocalResult(param)) {
                 //wlan+
                 Object res = param.getResult();
                 if(res instanceof InetAddress) {
@@ -364,8 +539,8 @@ public class NetworkInterfaceInterceptor {
                         }
 
                         if(code == SIOCGIFBRDADDR) {
-                            String[] ipParts = fakeAddress.split("\\.");
-                            String broadcast = ipParts[0] + ".0.0.255";
+                            String broadcast = broadcastOf(fakeAddress);
+                            if (broadcast == null) return false;
                             param.setResult(InetAddress.getByName(broadcast));
                             if(DebugUtil.isDebug())
                                 Log.d(TAG, M_TAG + interfaceName + " IPv4 Broadcast Address Spoofed!\n" +
@@ -376,8 +551,13 @@ public class NetworkInterfaceInterceptor {
                         }
 
                         if(code == SIOCGIFNETMASK) {
+                            // was skipped, which left the real mask beside a fake address
+                            param.setResult(InetAddress.getByName(FAKE_NETMASK_V4));
+                            FAKED_V4.add(interfaceName.toLowerCase(java.util.Locale.ROOT));
                             if (DebugUtil.isDebug())
-                                Log.d(TAG, M_TAG + interfaceName + " IPv4 Broadcast [SIOCGIFNETMASK] Skipping Net Mast: Address: " + address.getHostAddress());
+                                Log.d(TAG, M_TAG + interfaceName + " IPv4 Netmask Spoofed, Old=" + address.getHostAddress() + " New=" + FAKE_NETMASK_V4);
+
+                            return true;
                         }
                     }
 
@@ -390,6 +570,7 @@ public class NetworkInterfaceInterceptor {
             return false;
         }catch (Throwable e) {
             Log.e(TAG, "Error Intercepting IOCTL InetAddress: " + e);
+            param.reportHookFailure("NetworkInterfaceInterceptor.ioctlInetAddress", e);
             return false;
         }
     }
@@ -436,7 +617,9 @@ public class NetworkInterfaceInterceptor {
                 if(DebugUtil.isDebug())
                     Log.d(TAG, M_TAG + "Created Fake INET 6 File: " + fakeFile.getAbsolutePath() + " Opening File Descriptor...");
 
-                FileDescriptor fakeDesc = Os.open(file, paramFlags, paramMode);
+                // the fake file, not `file`: opening the original path here threw the rewritten
+                // contents away and handed the caller /proc/net/if_inet6 unread
+                FileDescriptor fakeDesc = Os.open(fakeFile.getAbsolutePath(), paramFlags, paramMode);
                 if(DebugUtil.isDebug())
                     Log.d(TAG, M_TAG + "Opened Fake INET 6 File: " + fakeFile.getAbsolutePath());
 
@@ -446,6 +629,7 @@ public class NetworkInterfaceInterceptor {
             return false;
         }catch (Throwable e) {
             Log.e(TAG, "Error Intercepting .open(/proc/net/if_inet6) Error: " + e);
+            param.reportHookFailure("NetworkInterfaceInterceptor.open.ifInet6", e);
             return false;
         }
     }
@@ -535,6 +719,7 @@ public class NetworkInterfaceInterceptor {
             return false;
         }catch (Throwable e) {
             Log.e(TAG, "Error Intercepting File.list for Network Devices: " + e);
+            param.reportHookFailure("NetworkInterfaceInterceptor.fileList", e);
             return false;
         }
     }

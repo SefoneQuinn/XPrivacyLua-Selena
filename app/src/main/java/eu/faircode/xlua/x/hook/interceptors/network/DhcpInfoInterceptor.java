@@ -106,7 +106,7 @@ public class DhcpInfoInterceptor {
             if(value.serverAddress > 0) {
                 String serverAddress = map.getValueOrSetting(
                         NetUtils.ASSUMED_WIFI_NET_INF_NAME,
-                        NetUtils.intToIpv4(value.netmask),
+                        NetUtils.intToIpv4(value.serverAddress),   // was value.netmask - wrong fallback
                         param,
                         "network.dhcp.server");
                 if(serverAddress != null) {
@@ -150,6 +150,7 @@ public class DhcpInfoInterceptor {
 
             return true;
         }catch (Throwable e) {
+            param.reportHookFailure("DhcpInfoInterceptor.intercept", e);
             Log.e(TAG, "Failed to Intercept DHCP Info Error: " + e);
             return false;
         }

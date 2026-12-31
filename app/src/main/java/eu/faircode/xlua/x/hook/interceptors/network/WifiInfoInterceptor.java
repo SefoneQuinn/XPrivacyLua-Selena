@@ -367,6 +367,7 @@ public class WifiInfoInterceptor {
             if(getResult) param.setResult(instance);
             return true;
         }catch (Throwable e) {
+            param.reportHookFailure("WifiInfoInterceptor.intercept", e);
             Log.e(TAG, "Failed to Intercept and Clean WifiInfo Object, Error=" + e + " Stack=" + RuntimeUtils.getStackTraceSafeString(e));
             return false;
         }
