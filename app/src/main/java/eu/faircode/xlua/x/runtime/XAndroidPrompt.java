@@ -160,6 +160,26 @@ public final class XAndroidPrompt {
     private static final Map<String, long[]> RECENT = new ConcurrentHashMap<>();
     /** key -> token of the prompt already on screen for this hook, so hot methods cannot stack cards */
     private static final Map<String, String> IN_FLIGHT = new ConcurrentHashMap<>();
+    /**
+     * The same idea on the manager side, where a second hook can arrive from a different process
+     * than the first (the sensor question reaches us from the app process and, for some calls, from
+     * system_server). Keyed by app + group, so whichever arrives second waits on the card already on
+     * screen instead of putting a twin beside it.
+     */
+    private static final Map<String, String> ASK_IN_FLIGHT = new ConcurrentHashMap<>();
+
+    /**
+     * One app-list answer per hooked app, for the whole life of this process.
+     *
+     * The app list is reached over more than one path - the app's own process for some calls and the
+     * system process for others - and each path used to keep its own answer, keyed by the uid it
+     * happened to carry. Whichever path did not ask first found nothing, decided nothing had been
+     * configured, and put a second card on screen for a question already answered. The answer is filed
+     * against the package name here, so the first path to ask decides and every later path reuses it
+     * until this process dies.
+     */
+    private static final Map<String, int[]> APP_MODE_BY_APP = new ConcurrentHashMap<>();     // pkg -> {mode}
+    private static final Map<String, List<String>> APP_LIST_BY_APP = new ConcurrentHashMap<>(); // pkg -> packages
 
     // app list answers travel with the state / ask reply, so the asking process needs no extra call
     private static final Map<String, Integer> APP_MODE = new ConcurrentHashMap<>();          // uid|group -> mode
@@ -271,7 +291,8 @@ public final class XAndroidPrompt {
             }
 
             final long timeout = timeoutFor(uid);
-            final String existing = IN_FLIGHT.get(key);
+            final String flight = flightKey(packageName, group, key);
+            final String existing = IN_FLIGHT.get(flight);
             if (existing != null) {
                 // the card for this hook is already up: wait on that answer instead of stacking one
                 Log.i(TAG, Str.fm("Prompt already on screen, waiting on it, Pkg=%s Hook=%s Token=%s",
@@ -282,11 +303,21 @@ public final class XAndroidPrompt {
                     return false;
                 }
 
+                // The card that was up belongs to another hook of the same group (the sensors case):
+                // this hook gets the same answer, filed under its own key and its group session, so
+                // neither it nor its siblings ask again for this app session.
                 remember(key, shared.allow);
+                if (SESSION.size() < MAX_SESSION_ENTRIES) {
+                    SESSION.put(key, shared.allow);
+                    SESSION.put(sessionGroupKey(packageName, group), shared.allow);
+                }
+
+                Log.i(TAG, Str.fm("Answer shared with the group allow=%s, Pkg=%s Group=%s Hook=%s",
+                        shared.allow, packageName, group, hookId));
                 return shared.allow;
             }
 
-            XPromptQueue.Request request = askRemote(context, uid, packageName, group, hookId, timeout);
+            XPromptQueue.Request request = askRemote(context, uid, packageName, group, hookId, flight, timeout);
             if (request == null) {
                 // no answer: stay restricted, which is exactly what the framework would have done
                 Log.w(TAG, Str.fm("No answer within %sms, falling back to restricted, Pkg=%s Hook=%s Func=%s",
@@ -449,7 +480,7 @@ public final class XAndroidPrompt {
         }
 
         int mode = result.getInt(RESULT_APP_MODE, XPromptStore.APP_DENY_ALL);
-        cacheAppList(uid, scopeKey(group), mode, result.getString(RESULT_APP_LIST, null));
+        cacheAppList(uid, scopeKey(group), mode, result.getString(RESULT_APP_LIST, null), packageName);
         Log.i(TAG, Str.fm("App list answered=%s Pkg=%s Group=%s", XPromptStore.appModeName(mode), packageName, group));
         return new long[] { mode, mode == XPromptStore.APP_DENY_ALL ? 0L : 1L };
     }
@@ -457,14 +488,24 @@ public final class XAndroidPrompt {
     /** Mode for this uid + group, from the short lived cache, else from the manager. */
     public static int appMode(Context context, int uid, String packageName, String group, String hookId) {
         final String key = uid + "|" + Str.toStringOrNull(scopeKey(group));
+
+        // answered already in this process: reuse it, whatever path is asking now
+        int[] answered = isAppListGroup(group) ? APP_MODE_BY_APP.get(Str.toStringOrNull(packageName)) : null;
+        if (answered != null) {
+            if (DebugUtil.isDebug())
+                Log.d(TAG, Str.fm("App list reusing the answer already given for this app, mode=%s Pkg=%s Group=%s",
+                        XPromptStore.appModeName(answered[0]), packageName, group));
+            return answered[0];
+        }
         Long stamp = APP_MODE_STAMP.get(key);
         Integer cached = APP_MODE.get(key);
         if (cached != null && stamp != null && SystemClock.elapsedRealtime() - stamp < STATE_TTL_MS)
             return cached;
 
         if (isSelf(context, packageName)) {
-            int mode = XPromptStore.getAppMode(context, uid, scopeKey(group));
-            cacheAppList(uid, scopeKey(group), mode, toCsv(XPromptStore.getAppList(context, uid, scopeKey(group))));
+            int mode = XPromptStore.getAppModeFor(context, uid, packageName, scopeKey(group));
+            cacheAppList(uid, scopeKey(group), mode,
+                    toCsv(XPromptStore.getAppListFor(context, uid, packageName, scopeKey(group))), packageName);
             return mode;
         }
 
@@ -474,13 +515,22 @@ public final class XAndroidPrompt {
         return cached == null ? XPromptStore.APP_NONE : cached;
     }
 
-    /** The chosen packages for this uid + group, cached beside the mode. */
-    public static List<String> appList(int uid, String group) {
+    /** The chosen packages for this app, from the answer this process already has. */
+    public static List<String> appList(String packageName, int uid, String group) {
+        List<String> byApp = APP_LIST_BY_APP.get(Str.toStringOrNull(packageName));
+        if (byApp != null)
+            return byApp;
+
         List<String> packages = APP_LIST.get(uid + "|" + Str.toStringOrNull(group));
         return packages == null ? new ArrayList<String>() : packages;
     }
 
     private static void cacheAppList(int uid, String group, int mode, String csv) {
+        cacheAppList(uid, group, mode, csv, null);
+    }
+
+    /** Same, and filed against the app as well, which is what stops the second path asking. */
+    private static void cacheAppList(int uid, String group, int mode, String csv, String packageName) {
         final String key = uid + "|" + Str.toStringOrNull(group);
         APP_MODE.put(key, mode);
         APP_MODE_STAMP.put(key, SystemClock.elapsedRealtime());
@@ -494,6 +544,11 @@ public final class XAndroidPrompt {
             }
 
         APP_LIST.put(key, packages);
+
+        if (!Str.isEmpty(packageName) && mode != XPromptStore.APP_NONE) {
+            APP_MODE_BY_APP.put(packageName, new int[] { mode });
+            APP_LIST_BY_APP.put(packageName, packages);
+        }
     }
 
     private static String toCsv(List<String> packages) {
@@ -515,18 +570,23 @@ public final class XAndroidPrompt {
      * Anything that is not a list is handed back untouched.
      */
     public static Object filterAppList(Object result, int uid, String group) {
+        return filterAppList(result, null, uid, group);
+    }
+
+    /** Same, reading the answer filed against the app. */
+    public static Object filterAppList(Object result, String packageName, int uid, String group) {
         final String scope = scopeKey(group);
         try {
             if (!(result instanceof List))
                 return result;
 
             List<?> list = (List<?>) result;
-            List<String> selected = appList(uid, scope);
+            List<String> selected = appList(packageName, uid, scope);
             List<Object> kept = new ArrayList<>(list.size());
 
             for (Object item : list) {
-                String packageName = packageNameOf(item);
-                if (packageName == null || isSystemApp(item) || selected.contains(packageName))
+                String entry = packageNameOf(item);
+                if (entry == null || isSystemApp(item) || selected.contains(entry))
                     kept.add(item);
             }
 
@@ -609,7 +669,7 @@ public final class XAndroidPrompt {
                 if (isAppListGroup(group))
                     cacheAppList(uid, scopeKey(group),
                             result.getInt(RESULT_APP_MODE, XPromptStore.APP_NONE),
-                            result.getString(RESULT_APP_LIST, null));
+                            result.getString(RESULT_APP_LIST, null), packageName);
             }
             else
                 Log.w(TAG, "State query returned nothing, treating as off, Pkg=" + packageName + " Hook=" + hookId);
@@ -620,15 +680,17 @@ public final class XAndroidPrompt {
         return state;
     }
 
-    private static XPromptQueue.Request askRemote(Context context, int uid, String packageName, String group, String hookId, long timeoutMs) {
+    private static XPromptQueue.Request askRemote(Context context, int uid, String packageName,
+                                                 String group, String hookId, String flight, long timeoutMs) {
         final String key = key(packageName, hookId);
         Bundle result;
         try {
-            // flagged as in flight before the card can appear, so a second thread waits instead of asking
-            IN_FLIGHT.put(key, key);
+            // flagged as in flight before the card can appear, so a second thread - or a second hook
+            // of the same group - waits on this card instead of stacking another one
+            IN_FLIGHT.put(flight, key);
             result = call(context, MODE_ASK, uid, packageName, group, hookId, timeoutMs);
         } finally {
-            IN_FLIGHT.remove(key);
+            IN_FLIGHT.remove(flight);
         }
 
         if (result == null)
@@ -740,6 +802,26 @@ public final class XAndroidPrompt {
         return (Str.isEmpty(packageName) ? NO_HOOK : packageName) + "|" + (Str.isEmpty(hookId) ? NO_HOOK : hookId);
     }
 
+    /**
+     * The key a card that is already on screen is filed under.
+     *
+     * It is the GROUP, not the hook: an app that reads the sensor list and then the thermal sensor
+     * two statements later is asking one question, and SensorManager.getSensorList and
+     * SensorManager.getDefaultSensor used to put two cards on screen for it - "get sensors" then
+     * "thermal sensors", as the report put it. One card per app and group means the second call
+     * waits on the first answer and inherits it. The answer is still REMEMBERED per hook, so the
+     * fine grained state, the circles and the store are unchanged.
+     *
+     * An app list group keeps its own key: that question is per app, not per group, and it already
+     * answers for every one of its hooks through scopeKey().
+     */
+    private static String flightKey(String packageName, String group, String key) {
+        if (Str.isEmpty(group) || isAppListGroup(group))
+            return key;
+
+        return "G|" + Str.toStringOrNull(packageName) + "|" + group;
+    }
+
     public static String tierName(int tier) {
         switch (tier) {
             case TIER_SESSION: return "SESSION";
@@ -825,7 +907,8 @@ public final class XAndroidPrompt {
                     XPromptStore.setGroup(context, toInt(request.getString(EXTRA_UID), -1), group, state);
                     break;
                 case "appmode":
-                    XPromptStore.setAppMode(context, toInt(request.getString(EXTRA_UID), -1), scope, state);
+                    XPromptStore.setAppModeFor(context, toInt(request.getString(EXTRA_UID), -1),
+                            request.getString(EXTRA_PACKAGE), scope, state);
                     break;
                 case "applist": {
                     List<String> packages = new ArrayList<>();
@@ -836,7 +919,8 @@ public final class XAndroidPrompt {
                             if (!trimmed.isEmpty())
                                 packages.add(trimmed);
                         }
-                    XPromptStore.setAppList(context, toInt(request.getString(EXTRA_UID), -1), scope, packages);
+                    XPromptStore.setAppListFor(context, toInt(request.getString(EXTRA_UID), -1),
+                            request.getString(EXTRA_PACKAGE), scope, packages);
                     break;
                 }
                 case "dump":
@@ -886,8 +970,10 @@ public final class XAndroidPrompt {
             final String hookId = request.getString(EXTRA_HOOK);
             final String group = request.getString(EXTRA_GROUP);
 
+            final String appPackage = request.getString(EXTRA_PACKAGE);
+
             if (appMode >= 0 && !Str.isEmpty(scope)) {
-                XPromptStore.setAppMode(context, uid, scope, appMode);
+                XPromptStore.setAppModeFor(context, uid, appPackage, scope, appMode);
 
                 String csv = request.getString(RESULT_APP_LIST);
                 List<String> packages = new ArrayList<>();
@@ -897,8 +983,8 @@ public final class XAndroidPrompt {
                         if (!trimmed.isEmpty())
                             packages.add(trimmed);
                     }
-                XPromptStore.setAppList(context, uid, scope, packages);
-                cacheAppList(uid, scope, appMode, csv);
+                XPromptStore.setAppListFor(context, uid, appPackage, scope, packages);
+                cacheAppList(uid, scope, appMode, csv, appPackage);
             }
 
             // "This session" is remembered by the asking process itself and dies with it. "Always" has
@@ -956,8 +1042,8 @@ public final class XAndroidPrompt {
 
             if (isAppListGroup(group)) {
                 String scope = scopeKey(group);
-                reply.putInt(RESULT_APP_MODE, XPromptStore.getAppMode(context, uid, scope));
-                reply.putString(RESULT_APP_LIST, toCsv(XPromptStore.getAppList(context, uid, scope)));
+                reply.putInt(RESULT_APP_MODE, XPromptStore.getAppModeFor(context, uid, packageName, scope));
+                reply.putString(RESULT_APP_LIST, toCsv(XPromptStore.getAppListFor(context, uid, packageName, scope)));
             }
 
             reply.putBoolean(RESULT_OK, true);
@@ -975,12 +1061,41 @@ public final class XAndroidPrompt {
         reply.putBoolean(RESULT_OK, false);
 
         final long timeout = Math.max(500L, Math.min(timeoutMs, TIMEOUT_APP_MS));
+
+        // One card per app + group: if this group's question is already on screen, wait on that
+        // answer and hand it back in the same shape, instead of stacking a second card.
+        final String askKey = flightKey(packageName, group, key(packageName, hookId));
+        final String running = ASK_IN_FLIGHT.get(askKey);
+        if (running != null) {
+            XPromptQueue.Request shared = XPromptQueue.await(running, timeout);
+            if (shared != null) {
+                Log.i(TAG, Str.fm("Answer shared with a waiting group ask, Pkg=%s Group=%s Hook=%s Allow=%s",
+                        packageName, group, hookId, shared.allow));
+                return fill(reply, context, uid, packageName, group, hookId, shared);
+            }
+
+            Log.w(TAG, Str.fm("Shared group prompt gave no answer, Pkg=%s Group=%s Hook=%s",
+                    packageName, group, hookId));
+            return reply;
+        }
+
         XPromptQueue.Request request = XPromptQueue.create(packageName, hookId);
 
         // the trail a log needs to show where a card stopped, if it stops again
         Log.i(TAG, Str.fm("Asking, Pkg=%s Group=%s Hook=%s Uid=%s Timeout=%sms Overlay=%s Pid=%s",
                 packageName, group, hookId, uid, timeout, canPrompt(context), android.os.Process.myPid()));
 
+        ASK_IN_FLIGHT.put(askKey, request.token);
+        try {
+            return askAndWait(context, uid, packageName, group, hookId, timeout, request, reply);
+        } finally {
+            ASK_IN_FLIGHT.remove(askKey);
+        }
+    }
+
+    /** Everything after the card has been created: launch it, wait, and shape the reply. */
+    private static Bundle askAndWait(Context context, int uid, String packageName, String group,
+                                     String hookId, long timeout, XPromptQueue.Request request, Bundle reply) {
         if (!canPrompt(context)) {
             // Without the overlay permission the card cannot come up over another app, so fail fast
             // instead of holding the caller for ten seconds.
@@ -1002,11 +1117,27 @@ public final class XAndroidPrompt {
             return reply;
         }
 
+        return fill(reply, context, uid, packageName, group, hookId, answered);
+    }
+
+    /**
+     * Turns one answer into the reply every caller expects.
+     *
+     * An "Always" is stored for the GROUP as well as for the hook that happened to trip the card.
+     * The card was a question about the group - "allow access to sensors?" - so answering it must
+     * release every hook of that group, not just SensorManager.getSensorList. Without this the app
+     * was asked the same group question again for its next sensor call, which is the other half of
+     * "they both must be filed under one prompt".
+     */
+    private static Bundle fill(Bundle reply, Context context, int uid, String packageName, String group,
+                               String hookId, XPromptQueue.Request answered) {
         if (answered.tier == TIER_ALWAYS) {
             int state = answered.allow ? ALLOW_ALWAYS : DENY_ALWAYS;
             XPromptStore.set(context, uid, hookId, state);
-            Log.i(TAG, Str.fm("Standing answer stored=%s Pkg=%s Hook=%s",
-                    XPromptStore.stateName(state), packageName, hookId));
+            if (!Str.isEmpty(group))
+                XPromptStore.setGroup(context, uid, group, state);
+            Log.i(TAG, Str.fm("Standing answer stored=%s Pkg=%s Hook=%s Group=%s",
+                    XPromptStore.stateName(state), packageName, hookId, group));
         } else if (answered.tier == TIER_SESSION) {
             Log.i(TAG, Str.fm("Session answer kept on the asking side, Pkg=%s Hook=%s", packageName, hookId));
         }
@@ -1018,8 +1149,8 @@ public final class XAndroidPrompt {
         // for the list groups the answer is what the prompt stored, not the allow flag
         if (isAppListGroup(group)) {
             String scope = scopeKey(group);
-            reply.putInt(RESULT_APP_MODE, XPromptStore.getAppMode(context, uid, scope));
-            reply.putString(RESULT_APP_LIST, toCsv(XPromptStore.getAppList(context, uid, scope)));
+            reply.putInt(RESULT_APP_MODE, XPromptStore.getAppModeFor(context, uid, packageName, scope));
+            reply.putString(RESULT_APP_LIST, toCsv(XPromptStore.getAppListFor(context, uid, packageName, scope)));
         }
 
         return reply;

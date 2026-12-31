@@ -32,19 +32,31 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.SystemClock;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.TextView;
+
+import androidx.core.content.ContextCompat;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -57,6 +69,7 @@ import java.util.Set;
 
 import eu.faircode.xlua.DebugUtil;
 import eu.faircode.xlua.api.XProxyContent;
+import eu.faircode.xlua.R;
 import eu.faircode.xlua.x.Str;
 import eu.faircode.xlua.x.xlua.LibUtil;
 
@@ -66,6 +79,18 @@ public class XPromptActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String token;
     private boolean resolved = false;
+
+    /** The scrim and the card, so the sheet can slide and the backdrop can fade on their own. */
+    private View scrim;
+    private View card;
+
+    /**
+     * Requests that arrived while a card was up. The window is singleInstance, so a second app asking
+     * used to land in onNewIntent and overwrite the card on screen - the first app's answer was never
+     * sent and its call sat there until it timed out. They are queued here and shown one after the
+     * other instead, which is also why "only one prompt ever appeared" could look like a latch.
+     */
+    private final java.util.ArrayDeque<Intent> queued = new java.util.ArrayDeque<>();
 
     // app list prompt state
     private int uid = -1;
@@ -82,9 +107,10 @@ public class XPromptActivity extends Activity {
 
     private final Runnable expire = () -> {
         if (!resolved) {
-            Log.w(TAG, "Prompt window expired without an answer, Token=" + token);
-            resolved = true;
-            finish();
+            // Answer deny, do not just close: the waiting call is parked on this token, and finishing
+            // without answering left it blocked until its own timeout.
+            Log.w(TAG, "Prompt window expired without an answer, denying, Token=" + token);
+            answer(false, XAndroidPrompt.TIER_ONCE);
         }
     };
 
@@ -103,12 +129,30 @@ public class XPromptActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         try {
+            // A card is already up: queue this one instead of replacing it. The card on screen belongs
+            // to a call that is blocked on its own token, so overwriting it dropped that answer.
+            Log.i(TAG, "Prompt arrived while a card is up, queued, Token=" + intent.getStringExtra(XAndroidPrompt.EXTRA_TOKEN));
+            queued.add(intent);
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to queue the new prompt, Error=" + e);
+        }
+    }
+
+    /** Show the next queued request, or close the window when there is none. */
+    private void next() {
+        Intent intent = queued.poll();
+        if (intent == null) {
+            finish();
+            return;
+        }
+
+        try {
+            Log.i(TAG, "Showing the queued prompt, Token=" + intent.getStringExtra(XAndroidPrompt.EXTRA_TOKEN));
             setIntent(intent);
-            handler.removeCallbacks(expire);
             bind(intent);
         } catch (Throwable e) {
-            Log.e(TAG, "Failed to show the new prompt, Error=" + e);
-            answer(false, XAndroidPrompt.TIER_ONCE);
+            Log.e(TAG, "Failed to show the queued prompt, Error=" + e);
+            next();
         }
     }
 
@@ -138,109 +182,417 @@ public class XPromptActivity extends Activity {
                     token, packageName, group, hookId, uid, timeout));
 
         setTitle("Runtime Selection");
+        handler.removeCallbacks(expire);
+        handler.removeCallbacks(tick);
         setContentView(XAndroidPrompt.isAppListGroup(group)
                 ? buildAppList()
                 : build(packageName, group, hookId));
+        animateIn();
         handler.postDelayed(expire, Math.max(1000L, timeout + 500L));
+        startCountdown(Math.max(1000L, timeout));
     }
 
     // ================================================================ yes / no hooks
 
+    // ================================================================ the card
+
+    private static final int CARD_RADIUS_DP = 32;
+    private static final int PILL_HEIGHT_DP = 52;
+    private static final int PILL_RADIUS_DP = 26;
+
+    private float dp(float value) {
+        return value * getResources().getDisplayMetrics().density;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private Typeface typeface(int weight) {
+        // The mockup is a design reference, not a font to ship: these are the weights the platform
+        // already has, so no font file is imported, the APK carries none, and the build script carries
+        // no base64 blob. Black stands in for 800, medium for 700, plain for 400.
+        if (weight >= 800)
+            return Typeface.create("sans-serif-black", Typeface.NORMAL);
+        if (weight >= 700)
+            return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        return Typeface.create("sans-serif", Typeface.NORMAL);
+    }
+
+    private int color(int res) {
+        return ContextCompat.getColor(this, res);
+    }
+
+    /** The sheet: rounded at the top only, sitting on the bottom edge, on a dimmed backdrop. */
+    private LinearLayout sheet() {
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setGravity(Gravity.CENTER_HORIZONTAL);
+        sheet.setPadding(dp(20), dp(24), dp(20), dp(28));
+
+        sheet.setBackground(cardBackground(dp((float) CARD_RADIUS_DP)));
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.BOTTOM;
+        sheet.setLayoutParams(params);
+        return sheet;
+    }
+
+    /**
+     * The card: filled, rounded at the top only, with a hairline along the TOP edge - which is what the
+     * mockup asks for ("card top border, 1 dp, a hairline along the top edge").
+     *
+     * It used to be setStroke() on the whole rounded rect. A full perimeter of #6A4552 around a #2A1820
+     * card reads as a lighter rim all the way round in dark mode; in light mode the same stroke is
+     * #E4CDD4 on #FFFFFF and disappears, which is exactly why only the dark card looked ringed. Two
+     * layers now: the edge colour, and the card colour inset by one hairline on the top and both sides
+     * and flush at the bottom, so the only place the edge colour shows is along the top.
+     */
+    private Drawable cardBackground(float radius) {
+        final int hairline = Math.max(1, dp(1));
+        final float[] topRounded = new float[] { radius, radius, radius, radius, 0, 0, 0, 0 };
+
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(color(R.color.promptCardEdge));
+        edge.setCornerRadii(topRounded);
+
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(color(R.color.promptCard));
+        fill.setCornerRadii(topRounded);
+
+        LayerDrawable layered = new LayerDrawable(new Drawable[] { edge, fill });
+        layered.setLayerInset(1, hairline, hairline, hairline, 0);
+        return layered;
+    }
+
+    /** Full screen, backdrop colour behind, the sheet on the bottom edge. */
+    private FrameLayout frame(LinearLayout sheet) {
+        FrameLayout frame = new FrameLayout(this);
+        // The backdrop colour carries an alpha now, so the app behind stays visible through it; the
+        // window itself no longer dims on top of that (XplPromptSheet sets backgroundDimEnabled false),
+        // otherwise the two darkenings stacked and the app disappeared.
+        frame.setBackgroundColor(color(R.color.promptBackdrop));
+        frame.addView(sheet);
+        scrim = frame;
+        card = sheet;
+        return frame;
+    }
+
+    /**
+     * Up, then down. The card rises 72dp into place over 260ms while the backdrop fades in behind it;
+     * on the way out both reverse in 180ms and the window closes when the card has left the screen,
+     * instead of vanishing between frames the way a bare finish() did.
+     */
+    private void animateIn() {
+        if (scrim == null || card == null)
+            return;
+
+        scrim.setAlpha(0f);
+        card.setTranslationY(dp(72));
+        card.setAlpha(0.92f);
+
+        scrim.animate().alpha(1f).setDuration(200L).start();
+        card.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(260L)
+                .setInterpolator(new DecelerateInterpolator(1.6f))
+                .start();
+    }
+
+    private void animateOut(final Runnable end) {
+        if (scrim == null || card == null) {
+            end.run();
+            return;
+        }
+
+        final float drop = card.getHeight() > 0 ? card.getHeight() + dp(32) : dp(280);
+        scrim.animate().alpha(0f).setDuration(180L).start();
+        card.animate()
+                .translationY(drop)
+                .setDuration(180L)
+                .setInterpolator(new AccelerateInterpolator(1.4f))
+                .withEndAction(() -> {
+                    try {
+                        end.run();
+                    } catch (Throwable e) {
+                        finish();
+                    }
+                })
+                .start();
+    }
+
+    private void text(LinearLayout parent, String value, float size, int weight, int colorRes, float marginTop, float marginBottom) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTypeface(typeface(weight));
+        view.setTextColor(color(colorRes));
+        view.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = (int) dp(marginTop);
+        params.bottomMargin = (int) dp(marginBottom);
+        view.setLayoutParams(params);
+        parent.addView(view);
+    }
+
+    /** 64dp circle, the glyph at 32dp inside it. */
+    private void iconWell(LinearLayout parent, int drawable) {
+        FrameLayout well = new FrameLayout(this);
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.OVAL);
+        background.setColor(color(R.color.promptWell));
+        well.setBackground(background);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(64), dp(64));
+        params.gravity = Gravity.CENTER_HORIZONTAL;
+        well.setLayoutParams(params);
+
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(drawable);
+        FrameLayout.LayoutParams glyphParams = new FrameLayout.LayoutParams(dp(32), dp(32));
+        glyphParams.gravity = Gravity.CENTER;
+        glyph.setLayoutParams(glyphParams);
+        well.addView(glyph);
+
+        parent.addView(well);
+    }
+
+    /** A 52dp pill: filled with its own label colour, or outlined in the same colour. */
+    private Button pill(String label, int fillRes, int textRes, int outlineRes) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(15);
+        button.setTypeface(typeface(800));
+        button.setTextColor(color(textRes == 0 ? fillRes : textRes));
+        button.setPadding(0, 0, 0, 0);
+        button.setStateListAnimator(null);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setCornerRadius(dp(PILL_RADIUS_DP));
+        if (outlineRes != 0) {
+            background.setColor(Color.TRANSPARENT);
+            background.setStroke(Math.max(1, dp(1)), color(outlineRes));
+            button.setTextColor(color(fillRes));
+        } else {
+            background.setColor(color(fillRes));
+        }
+        button.setBackground(background);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, dp(PILL_HEIGHT_DP), 1f);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private LinearLayout pillRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(16);
+        row.setLayoutParams(params);
+        return row;
+    }
+
     private View build(String packageName, String group, String hookId) {
-        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        LinearLayout sheetView = sheet();
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-        root.setGravity(Gravity.START);
+        // The card has to say which question it is. Every group used to be drawn as the sensors card,
+        // so a DRM hook asked "Allow access to sensors?" and the answer read as if the two were
+        // coupled - they were: same wording, same icon, two different groups.
+        final int icon;
+        final String title;
+        final String body;
+        if ("Hardware.Spoof.DRM".equalsIgnoreCase(group)) {
+            icon = R.drawable.prompt_icon_drm;
+            title = "Allow access to DRM?";
+            body = "This app is asking for your device's DRM identity. Allow hands it the real MediaDrm for this session; deny keeps the spoofed one in place.";
+        } else if (group != null && group.toLowerCase(java.util.Locale.US).contains("sensor")) {
+            icon = R.drawable.prompt_icon_sensors;
+            title = "Allow access to sensors?";
+            body = "This app is asking for the list of sensors on your phone.";
+        } else {
+            icon = R.drawable.prompt_icon_sensors;
+            title = Str.isEmpty(group) ? "Allow this app?" : "Allow " + group + "?";
+            body = "This app is asking to use " + (Str.isEmpty(group) ? "a restricted capability" : group) + ".";
+        }
 
-        TextView title = new TextView(this);
-        title.setText(Str.fm("%s is attempting to use %s", packageName, label(group)));
-        title.setTextSize(17);
-        title.setPadding(0, 0, 0, pad / 2);
-        root.addView(title);
+        iconWell(sheetView, icon);
+        text(sheetView, title, 21, 800, R.color.promptTitle, 14, 4);
+        text(sheetView, labelOf(packageName), 14, 700, R.color.promptTitle, 0, 0);
+        text(sheetView, Str.toStringOrNull(packageName), 12, 400, R.color.promptMuted, 0, 0);
+        text(sheetView, body, 14, 400, R.color.promptBody, 14, 14);
 
-        TextView body = new TextView(this);
-        body.setText("Allow hands the real value over for as long as this app keeps running.\n" +
-                "Always Allow keeps doing that until the app is removed.\n" +
-                "Deny keeps the fake value.");
-        body.setTextSize(13);
-        body.setPadding(0, 0, 0, pad);
-        root.addView(body);
+        sheetView.addView(progressBar());
+        countdownView(sheetView);
 
-        root.addView(button("Allow (this session)", true, XAndroidPrompt.TIER_ONCE));
-        root.addView(button("Always Allow", true, XAndroidPrompt.TIER_ALWAYS));
+        LinearLayout first = pillRow();
+        Button allow = pill("Allow", R.color.promptAccent, R.color.promptAccentText, 0);
+        allow.setOnClickListener(v -> answer(true, XAndroidPrompt.TIER_ONCE));
+        Button deny = pill("Deny", R.color.promptDeny, R.color.promptDenyText, 0);
+        deny.setOnClickListener(v -> answer(false, XAndroidPrompt.TIER_ONCE));
+        first.addView(allow);
+        first.addView(spacer());
+        first.addView(deny);
+        sheetView.addView(first);
 
-        TextView gap = new TextView(this);
-        gap.setText(" ");
-        root.addView(gap);
-
-        root.addView(button("Deny (this session)", false, XAndroidPrompt.TIER_ONCE));
-        root.addView(button("Always Deny", false, XAndroidPrompt.TIER_ALWAYS));
+        LinearLayout second = pillRow();
+        Button alwaysAllow = pill("Always allow", R.color.promptAccent, 0, R.color.promptAccent);
+        alwaysAllow.setOnClickListener(v -> answer(true, XAndroidPrompt.TIER_ALWAYS));
+        Button alwaysDeny = pill("Always deny", R.color.promptDeny, 0, R.color.promptDeny);
+        alwaysDeny.setOnClickListener(v -> answer(false, XAndroidPrompt.TIER_ALWAYS));
+        second.addView(alwaysAllow);
+        second.addView(spacer());
+        second.addView(alwaysDeny);
+        sheetView.addView(second);
 
         if (DebugUtil.isDebug())
-            Log.d(TAG, "Prompt built for hook=" + hookId);
+            Log.d(TAG, "Prompt built for hook=" + hookId + " group=" + group);
 
-        return root;
+        return frame(sheetView);
+    }
+
+    private View spacer() {
+        View gap = new View(this);
+        gap.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+        return gap;
     }
 
     // ================================================================ app list
 
     private View buildAppList() {
-        int pad = (int) (18 * getResources().getDisplayMetrics().density);
-        int gap = (int) (8 * getResources().getDisplayMetrics().density);
+        LinearLayout sheetView = sheet();
+        iconWell(sheetView, R.drawable.prompt_icon_apps);
+        text(sheetView, "Allow access to your app list?", 21, 800, R.color.promptTitle, 14, 4);
+        text(sheetView, labelOf(packageName), 14, 700, R.color.promptTitle, 0, 0);
+        text(sheetView, Str.toStringOrNull(packageName), 12, 400, R.color.promptMuted, 0, 0);
+        text(sheetView, "This app wants to see which apps are installed.", 14, 400, R.color.promptBody, 14, 14);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-        root.setGravity(Gravity.START);
+        sheetView.addView(progressBar());
+        countdownView(sheetView);
 
-        TextView title = new TextView(this);
-        title.setText(Str.fm("%s is asking for the list of apps", packageName));
-        title.setTextSize(17);
-        title.setPadding(0, 0, 0, gap);
-        root.addView(title);
-
-        TextView body = new TextView(this);
-        body.setText("Allow All hands over every app it asks for.\n" +
-                "Deny All keeps the list hidden.\n" +
-                "Configure List shows every system app, and only the user apps you pick.");
-        body.setTextSize(13);
-        body.setPadding(0, 0, 0, pad);
-        root.addView(body);
-
-        Button allowAll = button("Allow All", true, XAndroidPrompt.TIER_ONCE);
+        LinearLayout first = pillRow();
+        Button allowAll = pill("Allow all", R.color.promptAccent, R.color.promptAccentText, 0);
         allowAll.setOnClickListener(v -> {
             store(XPromptStore.APP_ALLOW_ALL, null);
             answer(true, XAndroidPrompt.TIER_ONCE);
         });
-        root.addView(allowAll);
-
-        Button denyAll = button("Deny All", false, XAndroidPrompt.TIER_ONCE);
+        Button denyAll = pill("Deny all", R.color.promptDeny, R.color.promptDenyText, 0);
         denyAll.setOnClickListener(v -> {
             store(XPromptStore.APP_DENY_ALL, null);
             answer(false, XAndroidPrompt.TIER_ONCE);
         });
-        root.addView(denyAll);
+        first.addView(allowAll);
+        first.addView(spacer());
+        first.addView(denyAll);
+        sheetView.addView(first);
 
-        Button configure = button("Configure List", true, XAndroidPrompt.TIER_ONCE);
+        // Configure list gets its own full width row in the mockup
+        LinearLayout second = pillRow();
+        Button configure = pill("Configure list", R.color.promptTitle, 0, R.color.promptOutline);
         configure.setOnClickListener(v -> showConfigure());
-        root.addView(configure);
+        second.addView(configure);
+        sheetView.addView(second);
 
         // whatever was stored last time is the starting point of a new configuration
         if (uid >= 0)
-            selection.addAll(XPromptStore.getAppList(this, uid, XAndroidPrompt.scopeKey(group)));
+            selection.addAll(XPromptStore.getAppListFor(this, uid, packageName, XAndroidPrompt.scopeKey(group)));
 
-        return root;
+        return frame(sheetView);
+    }
+
+    // ---------------------------------------------------------------- countdown
+
+    private static final int PROGRESS_MAX = 1000;
+    private long timeoutAt = 0L;
+    private long timeoutTotal = 0L;
+    private ProgressBar progressBar;
+    private TextView countdown;
+
+    private ProgressBar progressBar() {
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(PROGRESS_MAX);
+        progressBar.setProgress(PROGRESS_MAX);
+        progressBar.setProgressDrawable(ContextCompat.getDrawable(this, R.drawable.prompt_progress));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        progressBar.setLayoutParams(params);
+        return progressBar;
+    }
+
+    private void countdownView(LinearLayout parent) {
+        countdown = new TextView(this);
+        countdown.setTextSize(12);
+        countdown.setTypeface(typeface(400));
+        countdown.setTextColor(color(R.color.promptMuted));
+        countdown.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(6);
+        params.bottomMargin = dp(16);
+        countdown.setLayoutParams(params);
+        parent.addView(countdown);
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (resolved || timeoutAt <= 0L)
+                return;
+
+            long left = Math.max(0L, timeoutAt - SystemClock.elapsedRealtime());
+            int seconds = (int) Math.ceil(left / 1000.0);
+
+            if (progressBar != null)
+                progressBar.setProgress((int) (PROGRESS_MAX * (timeoutTotal <= 0L ? 0d : (double) left / timeoutTotal)));
+            if (countdown != null)
+                countdown.setText("Denying in " + seconds + "s");
+
+            if (left > 0L)
+                handler.postDelayed(this, 100L);
+        }
+    };
+
+    private void startCountdown(long timeoutMs) {
+        timeoutTotal = Math.max(1L, timeoutMs);
+        timeoutAt = SystemClock.elapsedRealtime() + timeoutTotal;
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+    }
+
+    private String labelOf(String packageName) {
+        if (Str.isEmpty(packageName))
+            return "";
+
+        String cached = LABELS.get(packageName);
+        if (cached != null)
+            return cached;
+
+        String label = packageName;
+        try {
+            PackageManager manager = getPackageManager();
+            label = String.valueOf(manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)));
+            LABELS.put(packageName, label);
+        } catch (Throwable ignored) { }
+
+        return label;
     }
 
     private void store(int mode, List<String> packages) {
         if (uid < 0)
             return;
 
-        XPromptStore.setAppMode(this, uid, XAndroidPrompt.scopeKey(group), mode);
+        XPromptStore.setAppModeFor(this, uid, packageName, XAndroidPrompt.scopeKey(group), mode);
         if (packages != null)
-            XPromptStore.setAppList(this, uid, XAndroidPrompt.scopeKey(group), packages);
+            XPromptStore.setAppListFor(this, uid, packageName, XAndroidPrompt.scopeKey(group), packages);
 
         Log.i(TAG, Str.fm("App list answer stored=%s packages=%s Uid=%s Group=%s",
                 XPromptStore.appModeName(mode), packages == null ? "-" : packages.size(), uid, group));
@@ -538,13 +890,49 @@ public class XPromptActivity extends Activity {
             Log.w(TAG, "Answer arrived too late, Token=" + token);
 
         sendAnswer(allow, tier);
-        finish();
+
+        // Slide the card away, then either show the next queued prompt or close the window.
+        animateOut(this::next);
     }
 
     /**
      * Hand the answer to system_server, where the hooked call is parked. The app-list answer travels
      * with it: the card already stored the mode and the picked packages for this uid.
      */
+    /**
+     * Deny a request that was queued but never shown. Without this, closing the window with prompts
+     * still waiting left each of those calls blocked until its own timeout expired.
+     */
+    private void denyQueued(Intent intent) {
+        try {
+            final String queuedToken = intent.getStringExtra(XAndroidPrompt.EXTRA_TOKEN);
+            if (Str.isEmpty(queuedToken))
+                return;
+
+            Log.i(TAG, "Denying a queued prompt as the window closes, Token=" + queuedToken);
+
+            final Bundle payload = new Bundle();
+            payload.putString(XAndroidPrompt.EXTRA_MODE, XAndroidPrompt.MODE_ANSWER);
+            payload.putString(XAndroidPrompt.EXTRA_TOKEN, queuedToken);
+            payload.putString(XAndroidPrompt.EXTRA_PACKAGE, intent.getStringExtra(XAndroidPrompt.EXTRA_PACKAGE));
+            payload.putString(XAndroidPrompt.EXTRA_UID, intent.getStringExtra(XAndroidPrompt.EXTRA_UID));
+            payload.putBoolean(XAndroidPrompt.EXTRA_ALLOW, false);
+            payload.putInt(XAndroidPrompt.RESULT_TIER, XAndroidPrompt.TIER_ONCE);
+            payload.putString(XAndroidPrompt.EXTRA_HOOK, intent.getStringExtra(XAndroidPrompt.EXTRA_HOOK));
+            payload.putString(XAndroidPrompt.EXTRA_GROUP, intent.getStringExtra(XAndroidPrompt.EXTRA_GROUP));
+
+            new Thread(() -> {
+                try {
+                    XProxyContent.luaCall(getApplicationContext(), XAndroidPrompt.METHOD, payload);
+                } catch (Throwable e) {
+                    Log.e(TAG, "Failed to deny a queued prompt, Token=" + queuedToken + " Error=" + e);
+                }
+            }, "runtime-answer").start();
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to build a deny for a queued prompt, Error=" + e);
+        }
+    }
+
     private void sendAnswer(final boolean allow, final int tier) {
         final Bundle payload = new Bundle();
         payload.putString(XAndroidPrompt.EXTRA_MODE, XAndroidPrompt.MODE_ANSWER);
@@ -562,8 +950,8 @@ public class XPromptActivity extends Activity {
         if (XAndroidPrompt.isAppListGroup(group)) {
             final String scope = XAndroidPrompt.scopeKey(group);
             payload.putString(XAndroidPrompt.EXTRA_SCOPE, scope);
-            payload.putInt(XAndroidPrompt.RESULT_APP_MODE, XPromptStore.getAppMode(this, uid, scope));
-            payload.putString(XAndroidPrompt.RESULT_APP_LIST, join(XPromptStore.getAppList(this, uid, scope)));
+            payload.putInt(XAndroidPrompt.RESULT_APP_MODE, XPromptStore.getAppModeFor(this, uid, packageName, scope));
+            payload.putString(XAndroidPrompt.RESULT_APP_LIST, join(XPromptStore.getAppListFor(this, uid, packageName, scope)));
         }
 
         new Thread(() -> {
@@ -597,6 +985,9 @@ public class XPromptActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(expire);
+        handler.removeCallbacks(tick);
+        for (Intent waiting = queued.poll(); waiting != null; waiting = queued.poll())
+            denyQueued(waiting);
         if (!resolved) {
             Log.w(TAG, "Prompt destroyed before an answer, treating as deny once, Token=" + token);
             answer(false, XAndroidPrompt.TIER_ONCE);

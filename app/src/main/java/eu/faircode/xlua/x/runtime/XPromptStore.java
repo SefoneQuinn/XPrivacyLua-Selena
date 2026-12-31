@@ -59,6 +59,13 @@ public final class XPromptStore {
     private static final String KEY_GROUP = "g" + SEP;
     private static final String KEY_MODE = "a" + SEP;
     private static final String KEY_LIST = "s" + SEP;
+    /**
+     * Prefix for an answer stored against the app rather than the uid. The same app reaches the app
+     * list from more than one path (its own process, and the system process) and the two do not always
+     * report the same uid, so keying an answer by uid alone made the second path think nothing had been
+     * configured and ask again. Every app-list answer is written under both keys now.
+     */
+    private static final String KEY_APP = "p:";
 
     public static final int OFF = 0;
     public static final int ASK = 1;
@@ -384,6 +391,14 @@ public final class XPromptStore {
         return null;
     }
 
+    private static String modeKey(int uid, String group) { return KEY_MODE + uid + SEP + Str.toStringOrNull(group); }
+
+    private static String modeKeyFor(String packageName, String group) { return KEY_MODE + KEY_APP + Str.toStringOrNull(packageName) + SEP + Str.toStringOrNull(group); }
+
+    private static String listKey(int uid, String group) { return KEY_LIST + uid + SEP + Str.toStringOrNull(group); }
+
+    private static String listKeyFor(String packageName, String group) { return KEY_LIST + KEY_APP + Str.toStringOrNull(packageName) + SEP + Str.toStringOrNull(group); }
+
     private static boolean isAnswerKey(String key) {
         return key != null && (key.startsWith(KEY_MODE) || key.startsWith(KEY_LIST));
     }
@@ -694,7 +709,35 @@ public final class XPromptStore {
         if (context == null || Str.isEmpty(group))
             return APP_NONE;
 
-        return rawInt(context, KEY_MODE + uid + SEP + Str.toStringOrNull(group), APP_NONE);
+        return rawInt(context, modeKey(uid, group), APP_NONE);
+    }
+
+    /**
+     * The app-list answer for this app, uid first and package second.
+     *
+     * @see #KEY_APP for why the package key exists
+     */
+    public static int getAppModeFor(Context context, int uid, String packageName, String group) {
+        if (context == null || Str.isEmpty(group))
+            return APP_NONE;
+
+        int mode = rawInt(context, modeKey(uid, group), APP_NONE);
+        if (mode != APP_NONE || Str.isEmpty(packageName))
+            return mode;
+
+        return rawInt(context, modeKeyFor(packageName, group), APP_NONE);
+    }
+
+    /** Writes the answer for this uid and for the app as a whole. */
+    public static void setAppModeFor(Context context, int uid, String packageName, String group, int mode) {
+        if (context != null && !Str.isEmpty(group) && !Str.isEmpty(packageName))
+            try {
+                prefs(context).edit().putInt(modeKeyFor(packageName, group), mode).apply();
+            } catch (Throwable e) {
+                Log.e(TAG, "Failed to write the app list mode for the package, Error=" + e);
+            }
+
+        setAppMode(context, uid, group, mode);
     }
 
     public static void setAppMode(Context context, int uid, String group, int mode) {
@@ -702,7 +745,7 @@ public final class XPromptStore {
             return;
 
         try {
-            prefs(context).edit().putInt(KEY_MODE + uid + SEP + group, mode).apply();
+            prefs(context).edit().putInt(modeKey(uid, group), mode).apply();
 
             Bundle bundle = payload("appmode", uid, null, null, mode);
             bundle.putString(XAndroidPrompt.EXTRA_SCOPE, group);
@@ -715,11 +758,26 @@ public final class XPromptStore {
     }
 
     public static List<String> getAppList(Context context, int uid, String group) {
-        List<String> packages = new ArrayList<>();
         if (context == null || Str.isEmpty(group))
-            return packages;
+            return new ArrayList<>();
 
-        String csv = raw(context, KEY_LIST + uid + SEP + Str.toStringOrNull(group));
+        return parseList(raw(context, listKey(uid, group)));
+    }
+
+    /** The chosen packages for this app, uid first and package second. @see #KEY_APP */
+    public static List<String> getAppListFor(Context context, int uid, String packageName, String group) {
+        if (context == null || Str.isEmpty(group))
+            return new ArrayList<>();
+
+        String csv = raw(context, listKey(uid, group));
+        if (Str.isEmpty(csv) && !Str.isEmpty(packageName))
+            csv = raw(context, listKeyFor(packageName, group));
+
+        return parseList(csv);
+    }
+
+    private static List<String> parseList(String csv) {
+        List<String> packages = new ArrayList<>();
         if (Str.isEmpty(csv))
             return packages;
 
@@ -730,6 +788,28 @@ public final class XPromptStore {
         }
 
         return packages;
+    }
+
+    /** Writes the chosen packages for this uid and for the app as a whole. */
+    public static void setAppListFor(Context context, int uid, String packageName, String group, Collection<String> packages) {
+        if (context != null && !Str.isEmpty(group) && !Str.isEmpty(packageName)) {
+            StringBuilder sb = new StringBuilder();
+            if (packages != null)
+                for (String entry : packages) {
+                    if (Str.isEmpty(entry))
+                        continue;
+                    if (sb.length() > 0)
+                        sb.append(',');
+                    sb.append(entry);
+                }
+            try {
+                prefs(context).edit().putString(listKeyFor(packageName, group), sb.toString()).apply();
+            } catch (Throwable e) {
+                Log.e(TAG, "Failed to write the app list for the package, Error=" + e);
+            }
+        }
+
+        setAppList(context, uid, group, packages);
     }
 
     public static void setAppList(Context context, int uid, String group, Collection<String> packages) {
@@ -747,7 +827,7 @@ public final class XPromptStore {
             }
 
         try {
-            prefs(context).edit().putString(KEY_LIST + uid + SEP + group, sb.toString()).apply();
+            prefs(context).edit().putString(listKey(uid, group), sb.toString()).apply();
 
             Bundle bundle = payload("applist", uid, null, null, 0);
             bundle.putString(XAndroidPrompt.EXTRA_SCOPE, group);
@@ -766,8 +846,8 @@ public final class XPromptStore {
 
         try {
             prefs(context).edit()
-                    .remove(KEY_MODE + uid + SEP + group)
-                    .remove(KEY_LIST + uid + SEP + group)
+                    .remove(modeKey(uid, group))
+                    .remove(listKey(uid, group))
                     .apply();
 
             Bundle bundle = payload("clearapp", uid, null, null, 0);
